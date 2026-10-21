@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Wastewater Treatment Technology: Trade &amp; Tariff Monitor</title>
-    <meta name="description" content="UNCTAD dashboard: trade in water and wastewater treatment technology, applied tariffs and the population without safely managed drinking water.">
+    <meta name="description" content="UNCTAD dashboard: trade in water and wastewater treatment technology, MFN tariffs and the population without safely managed drinking water.">
     <link rel="icon" href="assets/unctad-icon.svg">
 </head>
 <body>
@@ -80,7 +80,7 @@
                             </button>
                             <button class="export-opt" data-export="countries" role="menuitem">
                                 <span class="export-opt-title">Country indicators (CSV)</span>
-                                <span class="export-opt-sub">Water access, MFN &amp; applied tariffs, imports, exports</span>
+                                <span class="export-opt-sub">Water access, MFN tariffs, imports, exports</span>
                             </button>
                             <button class="export-opt" data-export="png" role="menuitem">
                                 <span class="export-opt-title">Map image (PNG)</span>
@@ -124,11 +124,7 @@
                 <span class="kpi-label" id="kpi-duty-high-label">of it by the highest-need economies</span>
             </div>
         </div>
-        <div class="tb-fld" id="duty-fld"><span class="tb-cap">Tariff</span>
-            <div class="tb-seg" id="duty-group" role="group" aria-label="Tariff measure">
-                <button class="duty-btn btn-toggle active" data-duty="MFN" title="Most-favoured-nation applied rate">MFN</button>
-                <button class="duty-btn btn-toggle" data-duty="AHS" title="Effectively applied rate, including preferences">Applied</button>
-            </div></div>
+        <p class="kpi-note" title="Most-favoured-nation (MFN) tariffs: the rate an economy applies to imports from WTO members, before any preferential agreement">MFN tariffs</p>
     </div>
 
     <main>
@@ -244,12 +240,17 @@
                     <div id="sc-missing" class="sc-missing"></div>
                     <div class="ap-section">
                         <div class="ap-section-head">
-                            <span class="ap-label">What $100 of equipment costs at the border</span>
+                            <span class="ap-label">Duties paid on every $100 imported</span>
                         </div>
-                        <div class="ap-sub2">Economies with high need and a high tariff · bar = tariff added · <span id="ladder-measure"></span></div>
+                        <div class="ap-sub2">Economies with high need and an above-median tariff · actual trade <span id="ladder-measure"></span></div>
                         <div id="hh-refs"></div>
                         <div id="hh-list"></div>
                         <button id="hh-more" class="ap-more btn-line" type="button" hidden></button>
+                    </div>
+                    <div class="ap-section">
+                        <div class="ap-section-head"><span class="ap-label">Tariffs by product</span></div>
+                        <div class="ap-sub2">Median MFN tariff by access to safe drinking water · click a product to show it on the map</div>
+                        <div id="ap-matrix"></div>
                     </div>
                 </div>
             </aside>
@@ -377,13 +378,6 @@
             <div class="sheet-section">
                 <div class="section-label">Goods</div>
                 <select id="m-product-select" class="sheet-select" aria-label="Products"></select>
-            </div>
-            <div class="sheet-section">
-                <div class="section-label">Tariff</div>
-                <div class="sheet-seg">
-                    <button class="duty-btn btn-toggle-lg active" data-duty="MFN">MFN</button>
-                    <button class="duty-btn btn-toggle-lg" data-duty="AHS">Applied (AHS)</button>
-                </div>
             </div>
             <div class="sheet-section">
                 <div class="section-label">Importers</div>

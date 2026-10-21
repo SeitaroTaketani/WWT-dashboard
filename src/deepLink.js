@@ -21,7 +21,7 @@ export const DeepLink = {
     applyPreLoad(l) {
         if (l.year && CONFIG.years.includes(l.year)) STATE.year = l.year;
         if (l.product) STATE.product = l.product;
-        if (l.duty === 'MFN' || l.duty === 'AHS') STATE.duty = l.duty;
+        // MFN only for now: applied (AHS) rates are not shown until they are validated; old links with d=AHS open in MFN
         if (l.need === 'high') STATE.importerNeed = 'high';
         if (l.view === '2d' || l.view === 'biv') STATE.view = '2d';   // 'biv' = links from the old bivariate view
         else if (l.view === '3d') STATE.view = '3d';
@@ -32,7 +32,7 @@ export const DeepLink = {
     },
 
     write() {
-        const p = new URLSearchParams({ y: STATE.year, p: STATE.product, d: STATE.duty, r: STATE.region });
+        const p = new URLSearchParams({ y: STATE.year, p: STATE.product, r: STATE.region });
         if (STATE.focusedIso) p.set('c', STATE.focusedIso);
         if (STATE.importerNeed === 'high') p.set('n', 'high');
         if (STATE.view !== '2d') p.set('v', STATE.view);   // 2D is the default view, so only 3D is written to the link

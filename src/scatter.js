@@ -5,6 +5,7 @@
 import * as d3 from 'd3';
 import { CONFIG, STATE, fmtPct, fmtUSD, tariffColor, TARIFF_SCALE } from './config.js';
 import { Data } from './data.js';
+import { matrixHTML } from './matrix.js';
 
 const $ = (id) => document.getElementById(id);
 const W = 316, H = 208;
@@ -14,10 +15,15 @@ const YMIN = -1;    // 0 % tariffs float just above the axis instead of sitting 
 const NAME = (iso) => STATE.countries[iso]?.short || Data.name(iso);
 
 export const Scatter = {
-    init({ onHover, onSelect, onToggle }) {
+    init({ onHover, onSelect, onToggle, onProduct }) {
         this.onHover = onHover;
         this.onSelect = onSelect;
         this.onToggle = onToggle;
+        this.onProduct = onProduct;
+        $('ap-matrix').addEventListener('click', (e) => {
+            const row = e.target.closest('[data-product]');
+            if (row) this.onProduct?.(row.dataset.product === STATE.product ? 'all' : row.dataset.product);
+        });
         this.panel = $('analysis-panel');
         $('scatter-toggle').addEventListener('click', () => this.toggle(true));
         $('analysis-close').addEventListener('click', () => this.toggle(false));
@@ -125,7 +131,7 @@ export const Scatter = {
         svg.append('text').attr('class', 'sc-axis-title').attr('x', W - M.right).attr('y', H - 2).attr('text-anchor', 'end')
             .text('Population without safely managed water →');
         svg.append('text').attr('class', 'sc-axis-title').attr('x', 2).attr('y', M.top - 9)
-            .text(`↑ ${STATE.duty === 'MFN' ? 'MFN' : 'Applied'} tariff`);
+            .text('↑ MFN tariff');
 
         // Dots: largest first so small economies stay on top. The high need · high tariff group is emphasised, the rest is muted.
         // Each dot has a larger invisible hit circle so small dots are easy to hover and tap.
@@ -151,6 +157,7 @@ export const Scatter = {
 
         this._renderKey(pts, b, imports);
         this._renderLadder(pts, b);
+        $('ap-matrix').innerHTML = matrixHTML(Data.productMatrix(), { active: STATE.product, interactive: true });
         this.highlight(this._hover || null);
     },
 
@@ -160,7 +167,7 @@ export const Scatter = {
         const el = $('ap-insight');
         if (!q) { el.innerHTML = ''; return; }
         const where = STATE.region === 'Global' ? '' : ` (${STATE.region})`;
-        $('ap-scope').textContent = `${STATE.region === 'Global' ? 'World' : STATE.region} · ${STATE.duty === 'MFN' ? 'MFN' : 'applied'} tariff`;
+        $('ap-scope').textContent = `${STATE.region === 'Global' ? 'World' : STATE.region} · MFN tariff`;
         const higher = q.highMedian > q.lowMedian * 1.2;
         const ratio = q.lowMedian > 0.05 ? `<b>${(q.highMedian / q.lowMedian).toFixed(1)}×</b> higher` : '<b>higher</b>';
         el.innerHTML = `<p class="ap-lead">${higher
@@ -191,21 +198,25 @@ export const Scatter = {
         }
     },
 
-    // Landed cost of $100 of equipment: the high need · high tariff group vs reference groups, ranked by tariff
+    // Duties actually paid on every $100 imported (estimated duties ÷ imports, this year, all partners): the high need · high
+    // tariff group, ranked, against the economies with the best access and the world. Economies that imported nothing are left out.
     _renderLadder(pts, b) {
-        const hh = pts.filter(p => p.hh && p.inScope).sort((a, c) => c.tariff - a.tariff);
-        const lowNeed = pts.filter(p => p.need <= b.needLow);
+        const tot = Data.importerTotals();
+        const hh = pts.filter(p => p.hh && p.inScope && tot[p.iso]?.value > 0)
+            .map(p => ({ ...p, per: Data.dutyPer100([p.iso]) }))
+            .sort((a, c) => c.per.per100 - a.per.per100);
+        const low = Object.keys(STATE.water).filter(iso => STATE.water[iso].without <= Data.lowNeedThreshold());
         const refs = [
-            { label: 'Lowest-need quarter', tariff: d3.median(lowNeed, p => p.tariff), cls: 'ref-low' },
-            { label: 'All economies', tariff: d3.median(pts, p => p.tariff), cls: 'ref-all' },
-        ];
-        // Bar = the tariff added to the $100 (the $100 itself is the same for every row, so it is not drawn)
-        const maxT = Math.max(15, d3.max(hh, p => p.tariff) || 0);
-        const bar = (tariff) => `<span class="ld-bar"><span class="ld-duty" style="width:${(Math.min(tariff, maxT) / maxT * 100).toFixed(1)}%"></span></span>`;
-        const cost = (tariff) => `$${(100 + tariff).toFixed(1)}`;
-        $('ladder-measure').textContent = `${STATE.duty === 'MFN' ? 'MFN' : 'applied'} tariff, ${Data.productLabel().replace('All 16 water treatment goods', 'all 16 goods')}`;
-        $('hh-refs').innerHTML = refs.map(rf => `<div class="ld-row ${rf.cls}">
-                <span class="hh-name">${rf.label}</span>${bar(rf.tariff)}<span class="ld-cost">${cost(rf.tariff)}</span></div>`).join('');
+            { label: 'Best-access quarter', per: Data.dutyPer100(low), cls: 'ref-low' },
+            { label: 'World', per: Data.dutyPer100(Object.keys(tot)), cls: 'ref-all' },
+        ].filter(r => r.per);
+        const maxV = Math.max(5, d3.max(hh, p => p.per.per100) || 0);
+        const bar = (v) => `<span class="ld-bar"><span class="ld-duty" style="width:${(Math.min(v, maxV) / maxV * 100).toFixed(1)}%"></span></span>`;
+        const cost = (v) => `$${v.toFixed(2)}`;
+        const tip = (name, per) => `${name}: ${fmtUSD(per.duty)} in duties on ${fmtUSD(per.value)} of imports, ${STATE.year}`;
+        $('ladder-measure').textContent = `${STATE.year}, ${Data.productLabel().replace('All 16 water treatment goods', 'all 16 goods')}`;
+        $('hh-refs').innerHTML = refs.map(rf => `<div class="ld-row ${rf.cls}" title="${tip(rf.label, rf.per)}">
+                <span class="hh-name">${rf.label}</span>${bar(rf.per.per100)}<span class="ld-cost">${cost(rf.per.per100)}</span></div>`).join('');
         // First rows only; "All N economies" expands (a focused economy further down always opens the full list)
         const LIMIT = 5;
         const all = this._allRows || hh.findIndex(p => p.iso === STATE.focusedIso) >= LIMIT;
@@ -216,8 +227,8 @@ export const Scatter = {
         more.setAttribute('aria-expanded', String(all));
         $('hh-list').innerHTML = hh.length ? shown.map(p => `
             <button class="hh-row ld-row" data-iso="${p.iso}" type="button"
-                title="${Data.name(p.iso)} · ${fmtPct(p.need, 0)} without safely managed water · est. duties paid ${STATE.year}: ${fmtUSD(p.duty)} · click to open">
-                <span class="hh-name">${NAME(p.iso)}</span>${bar(p.tariff)}<span class="ld-cost">${cost(p.tariff)}</span>
+                title="${tip(Data.name(p.iso), p.per)} · ${fmtPct(p.need, 0)} without safely managed water · click to open">
+                <span class="hh-name">${NAME(p.iso)}</span>${bar(p.per.per100)}<span class="ld-cost">${cost(p.per.per100)}</span>
             </button>`).join('') : '<div class="hh-empty">None in the current scope.</div>';
     },
 
@@ -269,7 +280,7 @@ export const Scatter = {
         const median = TARIFF_SCALE.median;
         tip.innerHTML = `<b>${Data.name(p.iso)}</b>
             <span>${fmtPct(p.need, 0)} without safely managed water</span>
-            <span>${STATE.duty === 'MFN' ? 'MFN' : 'Applied'} tariff <b>${fmtPct(p.tariff)}</b> (${p.tariff > median ? 'above' : p.tariff < median ? 'below' : 'at'} the ${fmtPct(median)} median)</span>
+            <span>MFN tariff <b>${fmtPct(p.tariff)}</b> (${p.tariff > median ? 'above' : p.tariff < median ? 'below' : 'at'} the ${fmtPct(median)} median)</span>
             <span>Duties paid ${STATE.year}: ${fmtUSD(p.duty)}</span>${p.hh ? '<em>High need · high tariff</em>' : ''}`;
         tip.hidden = false;
         const svgBox = this.svg.node().getBoundingClientRect();

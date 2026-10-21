@@ -51,19 +51,19 @@ export const Panel = {
         const w = STATE.water[iso];
         const idx = Data.productIndices();
         const mfn = Data.tariffFor(iso, 'MFN', idx);
-        const ahs = Data.tariffFor(iso, 'AHS', idx);
         const tot = Data.countryTotals(iso);
+        const per = Data.dutyPer100([iso]);
         const na = (txt) => `<span class="na">${txt}</span>`;
         const tcls = (t) => (t ? (t.value > TARIFF_SCALE.median ? 'hi' : 'lo') : '');
 
         let html = this._facts([
             { cls: 'need', value: w ? fmtPct(w.without) : na('no estimate'), label: 'without safely managed drinking water', sub: w ? `urban ${fmtPct(w.urban)} · rural ${fmtPct(w.rural)}` : 'WHO/UNICEF JMP has no estimate' },
             { cls: tcls(mfn), value: mfn ? fmtPct(mfn.value) : na('no data'), label: 'MFN tariff, simple average', sub: mfn ? `${mfn.year} · ${mfn.n} HS lines` : '' },
-            { cls: tcls(ahs), value: ahs ? fmtPct(ahs.value) : na('no data'), label: 'applied tariff, incl. preferences', sub: ahs ? `${ahs.year}` : '' },
-            { cls: 'duty', value: tot?.duty != null ? fmtUSD(tot.duty) : na('no tariff data'), label: `est. duties paid ${STATE.year} (${STATE.duty === 'MFN' ? 'MFN' : 'applied'})`, sub: tot?.duty != null && tot.imp ? `${fmtPct(tot.duty / tot.imp * 100, 2)} of imports` : '' },
+            { cls: 'duty', value: tot?.duty != null ? fmtUSD(tot.duty) : na('no tariff data'), label: `est. duties paid ${STATE.year}`, sub: tot?.imp ? `on ${fmtUSD(tot.imp)} of imports` : '' },
+            { cls: 'duty', value: per ? `$${per.per100.toFixed(2)}` : na('no imports'), label: 'in duties on every $100 imported', sub: per ? `world: $${Data.worldEffectiveRate().toFixed(2)}` : '' },
         ]);
 
-        html += this._rankNarrative(iso, w, STATE.duty === 'MFN' ? mfn : ahs);
+        html += this._rankNarrative(iso, w, mfn);
         html += this._tradeBlock(iso, tot);
         html += this._trend(iso, idx);
         html += this._groupBars(iso);
@@ -86,7 +86,7 @@ export const Panel = {
         const nrank = needVals.findIndex(([k]) => k === iso);
         if (rank < 0 && nrank < 0) return '';
         const parts = [];
-        if (rank >= 0) parts.push(`<b>${ordinal(rank + 1)}</b> highest ${STATE.duty === 'MFN' ? 'MFN' : 'applied'} tariff of ${vals.length} economies`);
+        if (rank >= 0) parts.push(`<b>${ordinal(rank + 1)}</b> highest MFN tariff of ${vals.length} economies`);
         if (nrank >= 0) parts.push(`<b>${ordinal(nrank + 1)}</b> largest water-access gap of ${needVals.length}`);
         const q = Data.needTariffQuartiles();
         let tag = '';
@@ -101,19 +101,18 @@ export const Panel = {
         const groups = [{ id: 'all', label: 'All 16 goods', codes: STATE.products.hs }, ...STATE.products.groups];
         const rows = groups.map(g => {
             const idx = g.codes.map(c => STATE.products.hs.indexOf(c));
-            const m = Data.tariffFor(iso, 'MFN', idx), a = Data.tariffFor(iso, 'AHS', idx);
-            return { g, m: m?.value, a: a?.value };
+            const m = Data.tariffFor(iso, 'MFN', idx);
+            return { g, m: m?.value };
         });
-        const max = Math.max(CONFIG.tariff.guides[1], d3.max(rows, r => Math.max(r.m ?? 0, r.a ?? 0)) || 0);
+        const max = Math.max(CONFIG.tariff.guides[1], d3.max(rows, r => r.m ?? 0) || 0);
         const bar = (v, cls) => v == null ? '<span class="gb-na">n/a</span>'
             : `<span class="gb-bar ${cls}" style="width:${(v / max * 100).toFixed(1)}%"></span><span class="gb-val">${fmtPct(v)}</span>`;
         const active = STATE.product;
         return `<div class="si-section">
-            <div class="si-label">Tariffs by technology</div>
-            <div class="gb-legend"><span class="gb-key mfn"></span>MFN <span class="gb-key ahs"></span>applied</div>
+            <div class="si-label">MFN tariffs by technology</div>
             ${rows.map(r => `<div class="gb-row${(active === r.g.id || (active === 'all' && r.g.id === 'all')) ? ' active' : ''}">
                 <div class="gb-name">${r.g.label}</div>
-                <div class="gb-bars"><div class="gb-line">${bar(r.m, 'mfn')}</div><div class="gb-line">${bar(r.a, 'ahs')}</div></div>
+                <div class="gb-bars"><div class="gb-line">${bar(r.m, 'mfn')}</div></div>
             </div>`).join('')}
         </div>`;
     },
@@ -183,7 +182,7 @@ export const Panel = {
 
     _hsTable(iso) {
         const { hs, desc } = STATE.products;
-        const m = STATE.tariffs[iso]?.MFN?.r || [], a = STATE.tariffs[iso]?.AHS?.r || [];
+        const m = STATE.tariffs[iso]?.MFN?.r || [];
         const raw = STATE.flowsByYear[STATE.year] || [];
         const imp = new Array(hs.length).fill(0), duty = new Array(hs.length).fill(0);
         const rates = Data.rateVector(iso);
@@ -195,12 +194,11 @@ export const Panel = {
         const rows = hs.map((code, k) => `<tr class="${Data.productIndices().includes(k) ? '' : 'muted-row'}">
             <td title="${desc[k]}"><b>${code}</b> <span class="hs-desc">${desc[k]}</span></td>
             <td class="ar">${m[k] != null ? fmtPct(m[k]) : '—'}</td>
-            <td class="ar">${a[k] != null ? fmtPct(a[k]) : '—'}</td>
             <td class="ar">${imp[k] ? fmtUSD(imp[k]) : '—'}</td>
             <td class="ar">${rates && imp[k] ? fmtUSD(duty[k]) : '—'}</td></tr>`).join('');
         return `<details class="sec"><summary><span class="st">Detail by HS code</span><span class="sh">tariffs, imports and duties, 16 lines</span></summary>
             <div class="hs-table-wrap"><table class="hs-table">
-                <thead><tr><th>HS 6</th><th class="ar">MFN</th><th class="ar">AHS</th><th class="ar" title="Imports ${STATE.year}">Imports</th><th class="ar" title="Estimated duty paid ${STATE.year}">Duty</th></tr></thead>
+                <thead><tr><th>HS 6</th><th class="ar">MFN</th><th class="ar" title="Imports ${STATE.year}">Imports</th><th class="ar" title="Estimated duty paid ${STATE.year}">Duty</th></tr></thead>
                 <tbody>${rows}</tbody>
             </table></div>
         </details>`;

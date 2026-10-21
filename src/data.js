@@ -7,6 +7,9 @@ const getJSON = async (url) => {
     return r.json();
 };
 
+// HS lines that are parts of the machines of their group (pumps, compressors, filters, instruments)
+export const PART_CODES = new Set(['841391', '841490', '842199', '902790']);
+
 export const Data = {
     async loadAll() {
         const [countries, products, tariffs, water, walls, topo] = await Promise.all([
@@ -329,6 +332,46 @@ export const Data = {
     highNeedThreshold() {
         if (this._q3 == null) this._q3 = d3.quantile(Object.values(STATE.water).map(w => w.without).sort(d3.ascending), 0.75);
         return this._q3;
+    },
+
+    // Lower-quartile cut-off of need (the quarter of economies with the best access), global and fixed like highNeedThreshold
+    lowNeedThreshold() {
+        if (this._q1 == null) this._q1 = d3.quantile(Object.values(STATE.water).map(w => w.without).sort(d3.ascending), 0.25);
+        return this._q1;
+    },
+
+    // What is actually paid: imports and estimated duties of each importer with tariff data, all partners, this year / goods
+    // (corridors into an importer without tariff data are left out of both, so duty ÷ value is a true rate)
+    importerTotals() {
+        if (this._totKey !== STATE.allFlows) { this._totKey = STATE.allFlows; this._tot = this.importerStats(STATE.allFlows); }
+        return this._tot;
+    },
+
+    // Duty paid on every $100 imported by a set of importers (trade-weighted, actual trade); null when they import nothing
+    dutyPer100(isos) {
+        const tot = this.importerTotals();
+        let d = 0, v = 0;
+        for (const iso of isos) { const t = tot[iso]; if (t) { d += t.duty; v += t.value; } }
+        return v ? { per100: d / v * 100, duty: d, value: v } : null;
+    },
+
+    // Median MFN tariff on each product by need quarter (equal-count quarters of the economies in scope with both figures,
+    // as the staircase). Rows follow the technology groups; `part` marks the lines that are parts of the machines above them.
+    productMatrix() {
+        const q = this.needTariffQuartiles();
+        if (!q) return null;
+        const needs = q.pts.map(p => p.need).sort(d3.ascending);
+        const e = [0.25, 0.5, 0.75].map(k => d3.quantileSorted(needs, k));
+        const bin = (n) => (n <= e[0] ? 0 : n <= e[1] ? 1 : n <= e[2] ? 2 : 3);
+        const { hs, groups } = STATE.products;
+        return groups.map(g => ({
+            group: g,
+            rows: g.codes.map(code => {
+                const k = hs.indexOf(code);
+                const cells = [0, 1, 2, 3].map(b => d3.median(q.pts.filter(p => bin(p.need) === b), p => STATE.tariffs[p.iso]?.MFN?.r[k] ?? undefined));
+                return { code, k, part: PART_CODES.has(code), cells };
+            }),
+        }));
     },
 
     // Duties paid by importers in the global highest-need quarter, within the current scope

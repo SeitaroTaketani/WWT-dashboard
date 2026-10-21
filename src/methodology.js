@@ -58,7 +58,7 @@ export const METHODOLOGY_HTML = `
         <dt>Source</dt>
         <dd>WITS / UNCTAD TRAINS, latest year available for each reporter (mostly 2023). The panel shows the year for each economy.</dd>
         <dt>Measures</dt>
-        <dd><strong>MFN</strong>: most-favoured-nation applied rate. <strong>Applied (AHS)</strong>: effectively applied rate, including preferential rates.</dd>
+        <dd><strong>MFN</strong>: the most-favoured-nation applied rate, i.e. what an economy charges on imports from WTO members before any preferential agreement. Preferential (effectively applied) rates are not shown yet.</dd>
         <dt>Aggregation</dt>
         <dd>For the selected goods, the wall shows the <em>simple average</em> of the HS 6-digit simple-average rates.
         Trade-weighted averages are not used: prohibitive tariffs suppress imports and would therefore receive little weight.</dd>
@@ -76,10 +76,10 @@ export const METHODOLOGY_HTML = `
     <dl class="method-dl">
         <dt>Formula</dt>
         <dd>For each exporter → importer corridor: Σ over the selected HS codes of <em>trade value × importer's tariff rate</em>.
-        The rate is the importer's MFN or applied (AHS) simple average for that HS code (latest year). Where one HS rate is missing, the importer's mean rate is used.</dd>
+        The rate is the importer's MFN rate for that HS code (latest year). Where one HS rate is missing, the importer's mean rate is used.</dd>
         <dt>Preferences</dt>
         <dd>Trade within the European Union is treated as duty-free (customs union). Other bilateral preferences are not modelled.
-        MFN therefore gives an upper-bound estimate; AHS is closer to the duties actually collected.</dd>
+        MFN therefore gives an upper-bound estimate of the duties actually collected.</dd>
         <dt>Interpretation</dt>
         <dd>A static, first-order estimate of the extra cost on water treatment equipment. It does not account for exemptions for public utilities or donor projects, for smuggling, or for imports that the tariff prevents.</dd>
         <dt>Circles</dt>
@@ -114,6 +114,28 @@ export const METHODOLOGY_HTML = `
         <dt>Source</dt>
         <dd>WHO/UNICEF Joint Monitoring Programme (JMP). Hatched land (grey diagonal lines) means no JMP estimate is available (e.g. China, Kenya, Australia). It is deliberately not a colour, so it cannot be mistaken for a low share.</dd>
     </dl>
+</section>
+
+<section class="method-section">
+    <h3 class="method-section-title">Duties on every $100 imported</h3>
+    <p class="method-note">The estimated duties an economy (or a group) paid, divided by the value of its imports of the selected goods from all partners,
+    × 100: the trade-weighted MFN rate it actually faces on what it buys. It differs from the simple-average tariff because it weights each product
+    by what is imported (and intra-EU trade is duty-free). Groups: the highest-need economies (at least 52% of the population without safely managed
+    drinking water) and the best-access quarter (the quarter of economies with a WHO/UNICEF estimate where the share is lowest).</p>
+</section>
+
+<section class="method-section">
+    <h3 class="method-section-title">Tariffs by product</h3>
+    <p class="method-note">The median MFN tariff on each of the 16 HS codes, in each quarter of economies sorted by the share of the population without
+    safely managed drinking water (the same equal-count quarters as the KPI strip). Pump parts (841391), compressor and fan parts (841490), filter and purifier
+    parts (842199) and instrument parts (902790) are the parts of the machines listed above them.</p>
+</section>
+
+<section class="method-section">
+    <h3 class="method-section-title">Map data</h3>
+    <p class="method-note">The map uses UNCTAD's map data (UN geospatial boundaries). Economies are coloured with its colouring layer, in which special areas
+    take the colour of the economy named by their colour code; areas whose final status has not been agreed (Jammu and Kashmir, Abyei, disputed islands)
+    are drawn in a neutral grey, and Aksai Chin is striped. Economies without a WHO/UNICEF estimate are hatched: they are not counted in the need figures.</p>
 </section>
 
 <section class="method-section">

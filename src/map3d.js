@@ -352,7 +352,11 @@ export const Map3D = {
             proj: d3.geoEqualEarth().scale(PW / (2 * UX)).translate([PW / 2, PH / 2]),
             projReal: d3.geoEqualEarth().scale(PW / (2 * UX)).translate([PW / 2, PH / 2]).rotate([-CONFIG.geoLonOffset, 0]) };
 
-        this.features = topojson.feature(STATE.topo, STATE.topo.objects.economies).features.map(rewind);
+        // UNCTAD's map data: 'economies-color' is the layer to colour (each economy merged with the special areas whose
+        // colour-code is its own, e.g. Arunachal Pradesh with India). Areas without a colour-code (Jammu and Kashmir, Abyei,
+        // disputed islands) keep a C-code there and are drawn neutral; Aksai Chin is drawn in China's colour, striped.
+        this.features = topojson.feature(STATE.topo, STATE.topo.objects['economies-color']).features.map(rewind);
+        this.colorCodeOf = Object.fromEntries(STATE.topo.objects.economies.geometries.map(g => [g.properties.code, g.properties['color-code']]));
         this.borders = {
             plain: topojson.feature(STATE.topo, STATE.topo.objects['plain-borders']),
             dashed: topojson.feature(STATE.topo, STATE.topo.objects['dashed-borders']),
@@ -408,12 +412,17 @@ export const Map3D = {
         const emph = this.emphasis;
         const hatch = this.noDataPattern(ctx, 1.6);
         for (const f of this.features) {
-            const iso = this.isoOfFeature(f);
+            const code = String(f.properties.code);
+            const special = !/^\d+$/.test(code);
+            // a special area takes the colour of the economy its colour-code names; none = neutral (undetermined status)
+            const cc = special ? this.colorCodeOf[code] : code;
+            const iso = cc ? STATE.m49ToIso[String(+cc)] : null;
             ctx.beginPath(); path(f);
             const faded = (focusRegion && STATE.countries[iso]?.region !== focusRegion) || (emph && !emph.has(iso));
-            // emphasis: everyone else becomes plain pale land, so the chosen economies are the only colour on the map
-            ctx.fillStyle = emph && !emph.has(iso) ? '#ebe7e3' : (this.groundColor(iso) ?? hatch);
-            ctx.globalAlpha = emph ? 1 : faded ? 0.35 : 1;
+            const data = this.groundColor(iso);
+            // emphasis: economies with an estimate but not chosen become plain pale land; 'no data' keeps its hatch
+            ctx.fillStyle = !cc ? CONFIG.need.neutral : emph && !emph.has(iso) ? (data ? '#ebe7e3' : hatch) : (data ?? hatch);
+            ctx.globalAlpha = emph || !cc ? 1 : faded ? 0.35 : 1;
             ctx.fill();
             if (f.properties.code === 'C00002') {            // Aksai Chin hatch (UN standard)
                 ctx.save(); ctx.clip();
@@ -472,7 +481,7 @@ export const Map3D = {
             return `rgb(${n & 255},${(n >> 8) & 255},${(n >> 16) & 255})`;
         };
         for (const f of this.features) {
-            const iso = this.isoOfFeature(f);
+            const iso = this.isoOfFeature(f);       // special areas (C-codes) are not picked: they are no economy's data
             if (!iso) continue;
             ctx.beginPath(); path(f);
             ctx.fillStyle = put(iso); ctx.fill();

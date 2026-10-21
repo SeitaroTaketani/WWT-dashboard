@@ -62,6 +62,7 @@ const App = {
             onHover: (iso) => this.hoverCountry(iso),
             onSelect: (iso) => this.focusCountry(iso),
             onToggle: () => this._syncTabs(),
+            onProduct: (p) => this.setProduct(p),
         });
         Timeline.init({ onYear: (y) => this.setYear(y) });
         Story.init({
@@ -115,7 +116,6 @@ const App = {
     _syncControls() {
         for (const id of ['year-select', 'm-year-select']) $(id).value = STATE.year;
         for (const id of ['product-select', 'm-product-select']) $(id).value = STATE.product;
-        document.querySelectorAll('.duty-btn').forEach(b => b.classList.toggle('active', b.dataset.duty === STATE.duty));
         document.querySelectorAll('.region-btn').forEach(b => b.classList.toggle('active', b.dataset.region === STATE.region));
         $('region-select').value = STATE.region;
         document.querySelectorAll('.threshold-btn').forEach(b => b.classList.toggle('active', String(b.dataset.threshold) === String(STATE.thresholdMode)));
@@ -142,7 +142,6 @@ const App = {
         let n = 0;
         if (STATE.region !== 'Global') n++;
         if (STATE.product !== 'all') n++;
-        if (STATE.duty !== 'MFN') n++;
         if (STATE.flowFilters.size < 4) n++;
         if (STATE.importerNeed !== 'all') n++;
         if (STATE.selectedExporters.size || STATE.selectedImporters.size) n++;
@@ -154,13 +153,10 @@ const App = {
         $('year-select').addEventListener('change', onYear);
         $('m-year-select').addEventListener('change', onYear);
 
-        const onProduct = (e) => { STATE.product = e.target.value; this.update(); };
+        const onProduct = (e) => this.setProduct(e.target.value);
         $('product-select').addEventListener('change', onProduct);
         $('m-product-select').addEventListener('change', onProduct);
 
-        document.querySelectorAll('.duty-btn').forEach(b => b.addEventListener('click', () => {
-            STATE.duty = b.dataset.duty; this.update();   // duties on flows depend on the tariff measure
-        }));
         document.querySelectorAll('.region-btn').forEach(b => b.addEventListener('click', () => this.setRegion(b.dataset.region)));
         $('region-select').addEventListener('change', (e) => this.setRegion(e.target.value));
         document.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => this.setView(b.dataset.view)));
@@ -351,6 +347,11 @@ const App = {
         await this.update({ walls: false });
     },
 
+    setProduct(product) {
+        STATE.product = product;
+        this.update();
+    },
+
     setRegion(region) {
         STATE.region = region;
         Map3D.drawGround();
@@ -457,7 +458,7 @@ const App = {
         const is2d = STATE.view === '2d';
         const t = CONFIG.tariff, ts = TARIFF_SCALE;
         const sizeWord = STATE.flowMetric === 'duty' ? 'duties paid' : 'trade value';
-        const dutyName = STATE.duty === 'MFN' ? 'MFN' : 'applied';
+        const dutyName = 'MFN';
         const lbl = (txt, title = '') => `<span class="lg-scale-lbl"${title ? ` title="${title}"` : ''}>${txt}</span>`;
 
         const needStops = CONFIG.need.domain.slice(0, -1).map((v, i) => {
@@ -585,7 +586,7 @@ const App = {
             html = `<div class="tt-title">${c?.name || iso}</div>
                 <div class="tt-sub">${[c?.region, c?.dev === 'north' ? 'Developed' : 'Developing', c?.ldc ? 'LDC' : null, c?.sids ? 'SIDS' : null].filter(Boolean).join(' · ')}</div>
                 <div class="tt-row"><span>Without safely managed water</span><b class="tt-need">${w ? fmtPct(w.without) : 'no data'}</b></div>
-                <div class="tt-row"><span>${STATE.duty === 'MFN' ? 'MFN' : 'Applied'} tariff${t ? ` (${t.year})` : ''}</span><b class="tt-tariff">${t ? fmtPct(t.value) : 'no data'}</b></div>
+                <div class="tt-row"><span>MFN tariff${t ? ` (${t.year})` : ''}</span><b class="tt-tariff">${t ? fmtPct(t.value) : 'no data'}</b></div>
                 <div class="tt-row"><span>Imports ${STATE.year}</span><b>${tot ? fmtUSD(tot.imp) : '—'}</b></div>
                 <div class="tt-row"><span>Est. duties paid ${STATE.year}</span><b class="tt-tariff">${tot?.duty != null ? fmtUSD(tot.duty) : 'no data'}</b></div>
                 <div class="tt-row"><span>Exports ${STATE.year}</span><b>${tot ? fmtUSD(tot.exp) : '—'}</b></div>
@@ -608,7 +609,7 @@ const App = {
                 <div class="tt-row"><span>Est. duties paid</span><b class="tt-tariff">${d.duty != null ? fmtUSD(d.duty) : 'no tariff data'}</b></div>
                 <div class="tt-row"><span>Effective duty rate</span><b class="tt-tariff">${d.duty != null && d.value ? fmtPct(d.duty / d.value * 100, 1) : '—'}</b></div>
                 ${STATE.countries[d.exporter]?.eu && STATE.countries[d.importer]?.eu ? '<div class="tt-row"><span>Intra-EU trade</span><b>duty-free</b></div>' : ''}
-                <div class="tt-row"><span>Importer's ${STATE.duty === 'MFN' ? 'MFN' : 'applied'} tariff (simple avg.)</span><b class="tt-tariff">${t ? fmtPct(t.value) : 'no data'}</b></div>
+                <div class="tt-row"><span>Importer's MFN tariff (simple avg.)</span><b class="tt-tariff">${t ? fmtPct(t.value) : 'no data'}</b></div>
                 <div class="tt-row"><span>Importer: without safely managed water</span><b class="tt-need">${w ? fmtPct(w.without) : 'no data'}</b></div>
                 ${this._mixHTML(d)}
                 <div class="tt-foot">${prod} · click to open ${Data.name(d.importer)}</div>`;

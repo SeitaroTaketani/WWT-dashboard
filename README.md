@@ -79,10 +79,12 @@ The browser is found automatically (`PW_CHROME` overrides it); otherwise run `np
 
 ## Screen layout
 
-**Story (first screen, no hash in the address).** The message in five chapters over the full-screen map: where safely managed
-drinking water is lacking (the 40 highest-need economies), the trade (2010–2024), the tariff walls (3D, Africa) with the median
-tariff by need quarter, one economy's landed cost of $100 of equipment, and the share of duties the highest-need economies pay
-against their share of imports. Scrolling moves from chapter to chapter (`src/story.js`); every figure is computed from the loaded
+**Story (first screen, no hash in the address).** The message in seven chapters over the full-screen map: where safely managed
+drinking water is lacking (the 40 highest-need economies; economies without a WHO/UNICEF estimate hatched), the trade (2010–2024),
+the tariff walls (3D, Africa) with the median tariff by need quarter, the 30 high need · high tariff economies (the scatter, with
+the exceptions), spare parts against machines (the product × need matrix),
+the duties one economy actually pays on every $100 it imports, and the share of duties the highest-need economies pay against their
+share of imports. Scrolling moves from chapter to chapter (`src/story.js`); every figure is computed from the loaded
 data for the reference view. "Explore the data" opens the explorer; the explorer's **Story** button opens the story again.
 
 **Explorer.**
@@ -90,7 +92,11 @@ data for the reference view. "Explore the data" opens the explorer; the explorer
 Header (title; region, exporter and importer fields; Methodology, Export) · KPI strip (goods, the figures, MFN/applied) ·
 stage: **Need vs tariff** dock (left) | map | country panel (right, slides over the map) · time line (play, year) · two-line footer
 (source and the UN map disclaimer). On the map: what it shows (Importers, Top 15, Regions, All flows; Display) and the view
-(2D / 3D) at the top, the legend bottom left (folds to its title), the map tools bottom right. On a phone the figures scroll
+(2D / 3D) at the top, the legend bottom left (folds to its title), the map tools bottom right. The dock adds duties paid on every
+$100 imported (actual trade) and the product × need matrix (a click on a product filters the map). Tariffs are MFN only: applied (AHS)
+rates stay in `public/data/tariffs.json` but are not shown until they are validated. The map is coloured from the `economies-color`
+layer of UNCTAD's map data (special areas take the colour named by their colour code; Jammu and Kashmir, Abyei and disputed
+islands neutral), and the walls are built from the same layer. On a phone the figures scroll
 sideways, Display and the view move into the Filters sheet, and a tab bar (Map · Need vs tariff · Filters) replaces the side panels.
 UI chrome is navy and greys only, flat (2px corners, hairlines, no boxes or shadows except on what floats: menus, tooltip, dialog).
 

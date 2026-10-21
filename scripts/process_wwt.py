@@ -316,7 +316,10 @@ CAGE_R = 0.009          # symbolic ring for very small states (SIDS etc.)
 
 def build_walls(countries):
     topo = load_json(os.path.join(PUBLIC, 'assets', 'worldmap-economies-4326.topo.json'))
-    feats = topojson_decode.features(topo, 'economies')
+    # 'economies-color' is UNCTAD's colouring layer: each economy merged with the special areas whose colour-code is its own
+    # (e.g. Arunachal Pradesh with India, Hala'ib Triangle with Sudan). Areas without a colour-code (Jammu and Kashmir, Abyei,
+    # disputed islands) and Aksai Chin are separate features with a C-code and get no wall.
+    feats = topojson_decode.features(topo, 'economies-color')
     m49_iso = {v['m49'].lstrip('0'): k for k, v in countries.items() if v['m49']}
     walls, cages, missing, centroids = {}, [], [], {}
     for f in feats:

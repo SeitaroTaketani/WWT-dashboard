@@ -45,22 +45,22 @@ export const Csv = {
             && (STATE.tariffs[iso] || STATE.water[iso]));
         const rows = isos.sort().map(iso => {
             const c = STATE.countries[iso];
-            const m = Data.tariffFor(iso, 'MFN', idx), a = Data.tariffFor(iso, 'AHS', idx);
+            const m = Data.tariffFor(iso, 'MFN', idx);
             const t = Data.countryTotals(iso);
             return [iso, c.name, c.region, c.dev === 'north' ? 'Developed' : 'Developing', c.ldc ? 1 : 0, c.sids ? 1 : 0,
-                STATE.water[iso]?.without, m?.value?.toFixed(2), m?.year, a?.value?.toFixed(2), a?.year,
+                STATE.water[iso]?.without, m?.value?.toFixed(2), m?.year,
                 t ? Math.round(t.imp) : '', t?.duty == null ? '' : Math.round(t.duty), t ? Math.round(t.exp) : ''];
         });
         download(`wwt_countries_${slug()}.csv`,
             ['iso3', 'economy', 'region', 'development_status', 'ldc', 'sids', 'pct_without_safe_water',
-                'mfn_tariff_pct', 'mfn_year', 'applied_tariff_pct', 'applied_year', `imports_${STATE.year}_usd`, `est_duty_${STATE.duty.toLowerCase()}_${STATE.year}_usd`, `exports_${STATE.year}_usd`],
+                'mfn_tariff_pct', 'mfn_year', `imports_${STATE.year}_usd`, `est_duty_mfn_${STATE.year}_usd`, `exports_${STATE.year}_usd`],
             rows, notes());
     },
 
     async country(iso) {
         await Data.prefetchAll();   // the file covers every year, but years are only fetched on demand
         const { hs, desc } = STATE.products;
-        const m = STATE.tariffs[iso]?.MFN, a = STATE.tariffs[iso]?.AHS;
+        const m = STATE.tariffs[iso]?.MFN;
         const rows = [];
         for (const [y, raw] of Object.entries(STATE.flowsByYear)) {
             for (const [e, i, vals] of raw) {
@@ -68,13 +68,13 @@ export const Csv = {
                 vals.forEach((v, k) => {
                     if (!v) return;
                     rows.push([y, e === iso ? 'export' : 'import', e === iso ? i : e, Data.name(e === iso ? i : e),
-                        hs[k], desc[k], Math.round(v), m?.r[k], a?.r[k]]);
+                        hs[k], desc[k], Math.round(v), m?.r[k]]);
                 });
             }
         }
         rows.sort((p, q) => q[0] - p[0] || q[6] - p[6]);
         download(`wwt_${iso.toLowerCase()}.csv`,
-            ['year', 'direction', 'partner_iso3', 'partner', 'hs6', 'description', 'value_usd', 'mfn_tariff_pct', 'applied_tariff_pct'],
+            ['year', 'direction', 'partner_iso3', 'partner', 'hs6', 'description', 'value_usd', 'mfn_tariff_pct'],
             rows, [...notes().slice(0, 1), `Economy: ${Data.name(iso)} | years loaded: ${Object.keys(STATE.flowsByYear).sort().join(' ')}`,
                 `% without safely managed water: ${STATE.water[iso]?.without ?? 'n/a'}`]);
     },
