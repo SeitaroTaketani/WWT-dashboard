@@ -152,7 +152,7 @@ export const Map3D = {
         c.dampingFactor = 0.12;
         c.screenSpacePanning = false;
         c.zoomToCursor = true;
-        c.minZoom = 0.8;
+        c.minZoom = 0.5;            // low enough for the story to fit the world beside its text column
         c.maxZoom = 14;
         c.minPolarAngle = VIEW3D.polarRangeDeg[0] * deg;
         c.maxPolarAngle = VIEW3D.polarRangeDeg[1] * deg;
@@ -246,6 +246,31 @@ export const Map3D = {
         this._flyTo(target, target.clone().add(off), zoom, animate);
     },
 
+    // Centre a real lon/lat in the part of the map not covered on the left (text column) or at the bottom (sheet),
+    // seen from the given elevation with north up. The camera flies there (the tilt animates with it).
+    frameLonLat(lon, lat, zoom, padLeftPx = 0, padBottomPx = 0, animate = true, ms = 1400, elevationDeg = this.viewElev()) {
+        const [x, y] = unitProj([lon, lat]);
+        const p = new THREE.Vector3(x * S, 0, y * S);
+        const { width } = this.container.getBoundingClientRect();
+        const polar = (90 - elevationDeg) * deg;
+        const off = new THREE.Vector3(0, 1500 * Math.cos(polar), 1500 * Math.sin(polar));
+        const unitsPerPx = (this.camera.right - this.camera.left) / zoom / width;
+        const sinElev = Math.max(0.2, Math.sin(elevationDeg * deg));
+        const target = p.clone()
+            .add(new THREE.Vector3(-padLeftPx / 2 * unitsPerPx, 0, 0))
+            .add(new THREE.Vector3(0, 0, padBottomPx / 2 * unitsPerPx / sinElev));
+        this._flyTo(target, target.clone().add(off), zoom, animate, ms);
+    },
+
+    // Zoom at which the whole world fits a box of the given size (px) inside the map
+    fitZoom(wPx, hPx, elevationDeg = this.viewElev()) {
+        const { width, height } = this.container.getBoundingClientRect();
+        const worldW = 2 * UX * S, worldH = 2 * UY * S * Math.max(0.3, Math.sin(elevationDeg * deg));
+        const zx = (this.camera.right - this.camera.left) / width * wPx / worldW;
+        const zy = (this.camera.top - this.camera.bottom) / height * hPx / worldH;
+        return Math.min(zx, zy);
+    },
+
     // Centre an economy in the part of the map not covered by the side panel.
     focusIsoView(iso, rightPadPx = 0, minZoom = 1.6, bottomPadPx = 0) {
         const p = this.scenePos(iso);
@@ -264,7 +289,7 @@ export const Map3D = {
         this._flyTo(target, target.clone().add(off), zoom, true);
     },
 
-    _flyTo(target, pos, zoom, animate) {
+    _flyTo(target, pos, zoom, animate, ms = 900) {
         const c = this.controls, cam = this.camera;
         if (!animate || prefersReducedMotion()) {
             c.target.copy(target); cam.position.copy(pos); cam.zoom = zoom;
@@ -275,7 +300,7 @@ export const Map3D = {
         const t0 = c.target.clone(), p0 = cam.position.clone(), z0 = cam.zoom;
         if (this._fly) this._fly.stop();
         this._fly = d3.timer((el) => {
-            const k = d3.easeCubicInOut(Math.min(1, el / 900));
+            const k = d3.easeCubicInOut(Math.min(1, el / ms));
             c.target.lerpVectors(t0, target, k);
             cam.position.lerpVectors(p0, pos, k);
             cam.zoom = z0 + (zoom - z0) * k;
@@ -358,7 +383,7 @@ export const Map3D = {
         c.width = c.height = n;
         const g = c.getContext('2d');
         g.fillStyle = CONFIG.need.noData; g.fillRect(0, 0, n, n);
-        g.strokeStyle = CONFIG.need.noDataLine; g.lineWidth = 1.6 * scale;
+        g.strokeStyle = CONFIG.need.noDataLine; g.lineWidth = 1.1 * scale;
         g.beginPath();
         g.moveTo(0, n); g.lineTo(n, 0);
         g.moveTo(-n / 2, n / 2); g.lineTo(n / 2, -n / 2);
@@ -380,12 +405,15 @@ export const Map3D = {
         ctx.strokeStyle = 'rgba(0,73,144,0.07)'; ctx.lineWidth = 2; ctx.stroke();
 
         const focusRegion = STATE.region !== 'Global' ? STATE.region : null;
+        const emph = this.emphasis;
         const hatch = this.noDataPattern(ctx, 1.6);
         for (const f of this.features) {
             const iso = this.isoOfFeature(f);
             ctx.beginPath(); path(f);
-            ctx.fillStyle = this.groundColor(iso) ?? hatch;
-            ctx.globalAlpha = (focusRegion && STATE.countries[iso]?.region !== focusRegion) ? 0.35 : 1;
+            const faded = (focusRegion && STATE.countries[iso]?.region !== focusRegion) || (emph && !emph.has(iso));
+            // emphasis: everyone else becomes plain pale land, so the chosen economies are the only colour on the map
+            ctx.fillStyle = emph && !emph.has(iso) ? '#ebe7e3' : (this.groundColor(iso) ?? hatch);
+            ctx.globalAlpha = emph ? 1 : faded ? 0.35 : 1;
             ctx.fill();
             if (f.properties.code === 'C00002') {            // Aksai Chin hatch (UN standard)
                 ctx.save(); ctx.clip();
@@ -413,6 +441,22 @@ export const Map3D = {
         ctx.beginPath(); path({ type: 'Sphere' });
         ctx.strokeStyle = 'rgba(0,73,144,0.18)'; ctx.lineWidth = 2.5; ctx.stroke();
         this.groundTexture.needsUpdate = true;
+        this.invalidate();
+    },
+
+    // Economies drawn in full colour, everything else as pale land (null = the normal need map)
+    setEmphasis(isos) {
+        const key = isos ? [...isos].sort().join(',') : '';
+        if (key === (this._emphKey || '')) return;
+        this._emphKey = key;
+        this.emphasis = isos ? new Set(isos) : null;
+        this.drawGround();
+    },
+
+    // Importer circles on or off (the story shows one layer at a time)
+    setNodesVisible(on) {
+        if (this.nodeGroup.visible === on) return;
+        this.nodeGroup.visible = on;
         this.invalidate();
     },
 
@@ -549,7 +593,7 @@ export const Map3D = {
         this.invalidate();
     },
 
-    setWallValues(values, animate = true) {
+    setWallValues(values, animate = true, ms = VIEW3D.transitionMs) {
         const data = this.valTex.image.data;
         const t = this.wallUniforms.uT.value;
         for (let i = 0; i < this.isoList.length; i++) {
@@ -568,7 +612,7 @@ export const Map3D = {
         this.wallUniforms.uT.value = 0;
         if (this._wallAnim) this._wallAnim.stop();
         this._wallAnim = d3.timer((el) => {
-            const k = d3.easeCubicOut(Math.min(1, el / VIEW3D.transitionMs));
+            const k = d3.easeCubicOut(Math.min(1, el / ms));
             this.wallUniforms.uT.value = k;
             this.invalidate();
             if (k >= 1) this._wallAnim.stop();

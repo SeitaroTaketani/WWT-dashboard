@@ -19,6 +19,7 @@ English UI. UNCTAD house style is the top design priority. Read `README.md` for 
 - `map3d.js` renders on demand: after changing the scene call `Map3D.invalidate()` (sets a dirty flag read by `_tick`).
   QA runs on software GL (SwiftShader), so its fps/timing numbers are pessimistic.
 - The deep link is the URL hash (`#y=2024&p=all&d=MFN&r=Global&…`, see `src/deepLink.js`); `hashchange` reloads the page. 2D is the default view (`STATE.view`): only `v=3d` is written to the link, so older links without `v` open in 2D.
+- **No hash = the story** (`src/story.js`, first screen); any view hash opens the explorer. The story keeps the address bare (no `DeepLink.write` while it is open), so QA pages that test the explorer must load with a hash (`#y=2024`). Story figures are computed from the loaded data and checked against `scripts/validation.json` in `qa/interact.mjs`.
 - Tunables (camera, wall height, arc widths, colours) live in `src/config.js` (`VIEW3D`, `CONFIG`).
 
 ## Verify a change

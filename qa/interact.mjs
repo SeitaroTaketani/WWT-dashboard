@@ -20,7 +20,7 @@ page.on('request', r => {
 });
 const ok =(cond, msg) => { if (!cond) problems.push('FAIL: ' + msg); else console.log('ok  ', msg); };
 
-await page.goto(BASE);
+await page.goto(BASE + '#y=2024&p=all&d=MFN&r=Global');     // a link with a view opens the explorer (no hash = the story)
 await page.waitForFunction(() => window.__wwtReady === true, null, { timeout: 60000 });
 // Colour scale centre = median economy for the default goods / measure (all 16 goods, MFN: 3.53% over 196 economies)
 ok(/median 3\.5%/.test(await page.textContent('#legend-content')), 'tariff colour scale is centred on the median economy (3.5%)');
@@ -31,8 +31,7 @@ await page.waitForTimeout(1200);
 const kpi = async () => page.evaluate(() => ({
     high: document.getElementById('kpi-need-high').textContent,
     low: document.getElementById('kpi-need-low').textContent,
-    flows: document.getElementById('kpi-flows').textContent,
-    total: document.getElementById('kpi-total').textContent,
+    flows: window.__STATE.filteredFlows.length,
 }));
 const validation = JSON.parse(fs.readFileSync(path.join(path.dirname(OUT), '..', 'scripts', 'validation.json'), 'utf8'));
 const tot2024 = await page.evaluate(async () => {
@@ -80,7 +79,7 @@ await page.selectOption('#product-select', 'filtration');
 await page.waitForTimeout(500);
 ok(page.url().includes('p=filtration'), 'deep link records product');
 
-await page.click('#region-group [data-region="Europe"]');
+await page.selectOption('#region-select', 'Europe');
 await page.waitForTimeout(1500);
 ok(await page.textContent('#kpi-scope') === 'Europe', 'region filter updates scope KPI');
 const wallLbls = await page.$$eval('.lbl-wall .lw-name', els => els.map(e => e.textContent));
@@ -98,14 +97,14 @@ ok(page.url().includes('n=high') && /high-need/.test(await page.textContent('#kp
 await page.uncheck('#need-high');
 
 // Picker: choose Kenya as importer
-await page.click('#region-group [data-region="Global"]');
+await page.selectOption('#region-select', 'Global');
 await page.click('#imp-btn');
 await page.fill('#imp-search', 'Kenya');
 await page.locator('#imp-list .country-option:visible').first().click();
 await page.waitForTimeout(800);
 const lbl = await page.textContent('#imp-label');
 ok(/Kenya/.test(lbl), `importer picker selects Kenya (label: ${lbl})`);
-const arcs = await page.evaluate(() => window.App && document.getElementById('kpi-flows').textContent);
+const arcs = await page.evaluate(() => window.__STATE.filteredFlows.length);
 ok(+arcs > 0, `arcs to Kenya drawn (${arcs})`);
 await page.click('#imp-clear-all');
 await page.waitForTimeout(500);
@@ -170,13 +169,17 @@ await page.click('#metric-group [data-metric="value"]');
 await page.waitForTimeout(500);
 ok(page.url().includes('m=value') && /size = trade/.test(await page.textContent('#legend-content')), 'size metric switches to trade value');
 await page.click('#metric-group [data-metric="duty"]');
+// The arc key is shown when arcs are drawn (the Importers view only previews them on hover, and says so)
+ok(/Point at an economy/.test(await page.textContent('#legend-content')), 'Importers view: the legend says how to see the arcs');
+await page.click('#flowview-group [data-flowview="top"]');
+await page.click('#display-btn');
 await page.click('#arccolor-group [data-arccolor="ns"]');
 await page.waitForTimeout(400);
 ok(page.url().includes('k=ns') && await page.isVisible('.legend-flows'), 'arc colour switches to N/S');
 await page.click('#arccolor-group [data-arccolor="rate"]');
 await page.waitForTimeout(400);
 ok(await page.isVisible('.lg-arcrate'), 'arc colour = duty rate legend');
-ok(/Duties · duty rate/.test(await page.textContent('#display-summary')), 'Display button summarises the settings');
+await page.click('#flowview-group [data-flowview="importers"]');
 await page.click('#view-group [data-view="3d"]');
 await page.waitForTimeout(1000);
 ok(page.url().includes('v=3d') && await page.isVisible('#wall-scale'), '3D view: link records v=3d, wall ruler shown');
@@ -224,7 +227,7 @@ await page.waitForTimeout(800);
 
 // Analysis panel (global, all goods, MFN): headline, tooltip, threshold shared with the High need switch, missing-data explanation
 const insight = await page.textContent('#ap-insight');
-ok(/higher where safely managed water is scarcest/.test(insight) && /5\.2×/.test(insight) && /6\.4%/.test(insight) && /1\.2%/.test(insight), 'panel headline states the finding (6.4% vs 1.2%)');
+ok(/higher where safely managed water is scarcest/.test(insight) && /5\.2×/.test(insight), 'panel headline states the finding (5.2× higher)');
 ok(/at least 52%/.test(await page.textContent('#analysis-note')), 'high need threshold = the High need switch cut-off (52%)');
 const hit = await page.locator('.sc-hit[aria-label^="Ethiopia"]').first().boundingBox();
 await page.mouse.move(hit.x + hit.width / 2, hit.y + hit.height / 2);
@@ -265,10 +268,53 @@ ok(Math.abs((await page.locator('#analysis-panel').boundingBox()).width - apW0) 
         `CAN→ETH mix: ${mix?.top.hs} ${mix?.top.share.toFixed(0)}% at ${mix?.top.rate}%, effective ${mix?.rate.toFixed(1)}%`);
 }
 
+// Time line: the area of the trade in scope; a click on it chooses the year
+await page.waitForSelector('#tl .tl-area', { timeout: 15000 });
+{
+    const tl = await page.locator('#tl svg').boundingBox();
+    const x2015 = await page.evaluate(() => window.__Timeline.x(2015));
+    await page.mouse.click(tl.x + x2015, tl.y + tl.height / 2);
+    await page.waitForFunction(() => location.hash.includes('y=2015'), null, { timeout: 8000 }).catch(() => {});
+    ok(page.url().includes('y=2015') && await page.inputValue('#year-select') === '2015', `clicking the time line chooses the year (${page.url().split('#')[1]})`);
+}
+// Legend folds to its title and opens again
+await page.click('#legend-toggle');
+ok(!(await page.isVisible('#legend-content')) && await page.isVisible('#legend-panel .lg-t'), 'legend folds to its title');
+await page.click('#legend-toggle');
+ok(await page.isVisible('#legend-content'), 'legend opens again');
+
 // Methodology modal
 await page.click('#methodology-btn');
 ok(await page.isVisible('#methodology-modal .method-section'), 'methodology modal opens');
 await page.keyboard.press('Escape');
+
+// The story: first screen without a hash; its figures are the dashboard's (and the pipeline's)
+await Promise.all([page.waitForEvent('load'), page.evaluate(() => { location.href = location.pathname; })]);
+await page.waitForFunction(() => window.__wwtReady === true, null, { timeout: 60000 });
+await page.waitForTimeout(1500);
+{
+    const st = await page.evaluate(() => ({
+        open: document.body.classList.contains('story'), hash: location.hash,
+        steps: document.querySelectorAll('.st-step').length,
+        hero: document.querySelector('.st-hero').textContent.replace(/\s+/g, ' '),
+        f: (({ stairs, impShare, dutyShare, dutyHi, nHigh, gap }) => ({ stairs, impShare, dutyShare, dutyHi, nHigh, gap }))(window.__Story.f),
+    }));
+    ok(st.open && st.hash === '' && st.steps === 7, `story opens first, the address stays bare (${st.steps} chapters)`);
+    ok(/5\.2×/.test(st.hero) && /\$111\.50/.test(st.hero) && /\$871 million/.test(st.hero), 'story claim: 5.2×, $111.50 at Ethiopia\'s border, $871 million');
+    const vq = validation.need_quartile_median_tariff;
+    ok(st.f.stairs.every((v, i) => Math.abs(v - vq[i]) < 0.06), `story staircase = pipeline need-quartile medians (${st.f.stairs.map(v => v.toFixed(2)).join(' / ')} vs ${vq.join(' / ')})`);
+    ok(Math.abs(st.f.dutyHi - validation.duty_2024_MFN.high_need_importers) < 1 && st.f.nHigh === 40, `story: ${st.f.nHigh} highest-need economies paid $${(st.f.dutyHi / 1e6).toFixed(1)}M (pipeline)`);
+    ok(Math.round(st.f.impShare) === 7 && Math.round(st.f.dutyShare) === 13, `story: they buy ${st.f.impShare.toFixed(1)}% of the equipment and pay ${st.f.dutyShare.toFixed(1)}% of the duties`);
+    await page.evaluate(() => { const sc = document.querySelector('.st-scroll'); sc.scrollTop = document.querySelectorAll('.st-step')[3].offsetTop; });
+    await page.waitForTimeout(2500);
+    ok(await page.evaluate(() => window.__STATE.view === '3d' && document.body.dataset.chapter === 'walls'), 'scrolling to chapter 3 raises the tariff walls (3D)');
+    await page.click('.st-top [data-st-explore]');
+    await page.waitForTimeout(1500);
+    ok(await page.evaluate(() => !document.body.classList.contains('story') && window.__STATE.view === '2d' && location.hash.includes('y=2024')), 'Explore the data: the explorer in 2D, the view written to the link');
+    await page.click('#story-btn');
+    await page.waitForTimeout(800);
+    ok(await page.evaluate(() => document.body.classList.contains('story') && location.hash === ''), 'Story button opens the story again');
+}
 
 await browser.close();
 console.log(problems.length ? '\nPROBLEMS:\n' + problems.join('\n') : '\nAll interaction checks passed, no console errors.');

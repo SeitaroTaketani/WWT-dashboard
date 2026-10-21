@@ -10,13 +10,13 @@ const OUT = path.join(SHOTS_DIR, 'panel');
 fs.mkdirSync(OUT, { recursive: true });
 
 const states = [
-    { name: 'p1-default', hash: '' },
-    { name: 'p2-hover-ethiopia', hash: '', hoverDot: 'Ethiopia' },
+    { name: 'p1-default', hash: '#y=2024' },
+    { name: 'p2-hover-ethiopia', hash: '#y=2024', hoverDot: 'Ethiopia' },
     { name: 'p3-focus-kenya', hash: '#y=2024&p=all&d=MFN&r=Global&c=KEN' },
     { name: 'p4-africa-fade', hash: '#y=2024&p=all&d=MFN&r=Africa' },
     { name: 'p5-single-hs-ahs', hash: '#y=2024&p=842121&d=AHS&r=Global' },
-    { name: 'p6-wide-1920', hash: '', viewport: { width: 1920, height: 1080 } },
-    { name: 'p7-mobile', hash: '', viewport: { width: 390, height: 844 }, click: '#scatter-toggle' },
+    { name: 'p6-wide-1920', hash: '#y=2024', viewport: { width: 1920, height: 1080 } },
+    { name: 'p7-mobile', hash: '#y=2024', viewport: { width: 390, height: 844 }, click: '#tab-chart' },
 ];
 
 const browser = await launch();

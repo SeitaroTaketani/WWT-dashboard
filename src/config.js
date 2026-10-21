@@ -30,7 +30,7 @@ export const CONFIG = {
         domain: [0, 20, 40, 60, 80, 100],
         colors: ['#f4f0f6', '#e2d3e7', '#c7a9d0', '#a978b6', '#8a4f9e', '#5e2b75'],
         noData: '#f7f5f3',   // base of the 'no data' hatch (see noDataHatch) — must never look like a low value
-        noDataLine: '#b8aea7',
+        noDataLine: '#cbc3bd',
         border: '#ffffff',   // UN cartographic standard: white borders
     },
 

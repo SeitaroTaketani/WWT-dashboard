@@ -1,7 +1,7 @@
 export const METHODOLOGY_HTML = `
 <section class="method-section">
     <h3 class="method-section-title">What the map shows</h3>
-    <p class="method-note">Three layers are stacked on an Equal Earth projection, viewed at an angle:
+    <p class="method-note">Three layers are stacked on an Equal Earth projection (flat in the 2D view, tilted in 3D):
     the <strong>ground colour</strong> (UN purple) shows how much of the population lacks safely managed drinking water (need),
     <strong>walls</strong> (UN red above, UN blue below the median economy) raised along each economy's border show the tariff it applies to water and wastewater treatment goods (barrier),
     and <strong>circles and arcs</strong> (UN yellow) show the duties paid on, and the trade in, those goods (supply). One variable, one hue, in every view. Economies whose share of the population without safely
@@ -114,6 +114,14 @@ export const METHODOLOGY_HTML = `
         <dt>Source</dt>
         <dd>WHO/UNICEF Joint Monitoring Programme (JMP). Hatched land (grey diagonal lines) means no JMP estimate is available (e.g. China, Kenya, Australia). It is deliberately not a colour, so it cannot be mistaken for a low share.</dd>
     </dl>
+</section>
+
+<section class="method-section">
+    <h3 class="method-section-title">Time line (bottom)</h3>
+    <p class="method-note">The area shows, for every year from 2010 to 2024, the imports of the selected goods by the economies in scope, <strong>from all partners</strong>
+    (the per-economy totals of <code>data/trend.json</code>): the world, a region's economies, the highest-need importers, the selected importers or the focused economy;
+    with only exporters selected, their exports. For a region this is more than the trade <em>within</em> the region that the map and the duty figures use.
+    Click or drag on it, or use the year menu, to choose the year; &#9654; plays the years.</p>
 </section>
 
 <section class="method-section">

@@ -160,13 +160,12 @@ export const Scatter = {
         const el = $('ap-insight');
         if (!q) { el.innerHTML = ''; return; }
         const where = STATE.region === 'Global' ? '' : ` (${STATE.region})`;
-        const measure = STATE.duty === 'MFN' ? 'MFN' : 'Applied';
-        const sub = `Median ${measure} tariff <b>${fmtPct(q.highMedian)}</b> in the highest-need quarter, <b>${fmtPct(q.lowMedian)}</b> in the lowest${where}`;
+        $('ap-scope').textContent = `${STATE.region === 'Global' ? 'World' : STATE.region} · ${STATE.duty === 'MFN' ? 'MFN' : 'applied'} tariff`;
         const higher = q.highMedian > q.lowMedian * 1.2;
         const ratio = q.lowMedian > 0.05 ? `<b>${(q.highMedian / q.lowMedian).toFixed(1)}×</b> higher` : '<b>higher</b>';
         el.innerHTML = `<p class="ap-lead">${higher
             ? `Tariffs are ${ratio} where safely managed water is scarcest`
-            : `Tariffs are <b>not clearly higher</b> where need is greatest${where}`}</p><p class="ap-lead-sub">${sub}</p>`;
+            : `Tariffs are <b>not clearly higher</b> where need is greatest${where}`}</p><p class="ap-lead-sub">Each dot is an economy; <span class="c-hi">red</span> = tariff above the ${fmtPct(TARIFF_SCALE.median)} median.</p>`;
     },
 
     // Colour/size key, the definition of the group, and which economies cannot be shown
@@ -204,7 +203,7 @@ export const Scatter = {
         const maxT = Math.max(15, d3.max(hh, p => p.tariff) || 0);
         const bar = (tariff) => `<span class="ld-bar"><span class="ld-duty" style="width:${(Math.min(tariff, maxT) / maxT * 100).toFixed(1)}%"></span></span>`;
         const cost = (tariff) => `$${(100 + tariff).toFixed(1)}`;
-        $('ladder-measure').textContent = `${STATE.duty === 'MFN' ? 'MFN' : 'applied'} tariff, ${Data.productLabel().replace('All 16 WWT-related goods', 'all 16 goods')}`;
+        $('ladder-measure').textContent = `${STATE.duty === 'MFN' ? 'MFN' : 'applied'} tariff, ${Data.productLabel().replace('All 16 water treatment goods', 'all 16 goods')}`;
         $('hh-refs').innerHTML = refs.map(rf => `<div class="ld-row ${rf.cls}">
                 <span class="hh-name">${rf.label}</span>${bar(rf.tariff)}<span class="ld-cost">${cost(rf.tariff)}</span></div>`).join('');
         // First rows only; "All N economies" expands (a focused economy further down always opens the full list)
@@ -213,7 +212,8 @@ export const Scatter = {
         const shown = all ? hh : hh.slice(0, LIMIT);
         const more = $('hh-more');
         more.hidden = hh.length <= LIMIT;
-        more.textContent = all ? 'Show fewer ▴' : `All ${hh.length} economies ▾`;
+        more.textContent = all ? 'Show fewer' : `All ${hh.length} economies`;
+        more.setAttribute('aria-expanded', String(all));
         $('hh-list').innerHTML = hh.length ? shown.map(p => `
             <button class="hh-row ld-row" data-iso="${p.iso}" type="button"
                 title="${Data.name(p.iso)} · ${fmtPct(p.need, 0)} without safely managed water · est. duties paid ${STATE.year}: ${fmtUSD(p.duty)} · click to open">

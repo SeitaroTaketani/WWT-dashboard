@@ -10,31 +10,34 @@ const OUT = SHOTS_DIR;
 fs.mkdirSync(OUT, { recursive: true });
 
 const states = [
-    { name: '01-default', hash: '' },
+    { name: '00-story', hash: '' },
+    { name: '00-story-walls', hash: '', story: 3 },
+    { name: '00-story-mobile', hash: '', story: 1, viewport: { width: 390, height: 844 } },
+    { name: '01-default', hash: '#y=2024' },
     { name: '02-africa', hash: '#y=2024&p=all&d=MFN&r=Africa' },
     { name: '03-kenya-panel', hash: '#y=2024&p=all&d=MFN&r=Global&c=KEN' },
     { name: '04-filtration-ahs', hash: '#y=2024&p=filtration&d=AHS&r=Global' },
     { name: '05-hs842121', hash: '#y=2015&p=842121&d=MFN&r=Asia' },
     { name: '06-flat', hash: '#y=2024&p=all&d=MFN&r=Global&v=3d', flat: true },
     { name: '25-3d', hash: '#y=2024&p=all&d=MFN&r=Global&v=3d' },
-    { name: '07-hover', hash: '', hover: [0.52, 0.62] },
-    { name: '08-mobile', hash: '', viewport: { width: 390, height: 844 } },
-    { name: '09-panel-hover', hash: '', hoverIso: 'NGA' },
+    { name: '07-hover', hash: '#y=2024', hover: [0.52, 0.62] },
+    { name: '08-mobile', hash: '#y=2024', viewport: { width: 390, height: 844 } },
+    { name: '09-panel-hover', hash: '#y=2024', hoverIso: 'NGA' },
     { name: '11-mobile-panel', hash: '#y=2024&p=all&d=MFN&r=Global&c=ETH', viewport: { width: 390, height: 844 } },
-    { name: '12-mobile-filters', hash: '', viewport: { width: 390, height: 844 }, click: '#mobile-filter-btn' },
+    { name: '12-mobile-filters', hash: '#y=2024', viewport: { width: 390, height: 844 }, click: '#mobile-filter-btn' },
     { name: '13-americas', hash: '#y=2024&p=all&d=MFN&r=Americas' },
     { name: '14-europe', hash: '#y=2024&p=all&d=MFN&r=Europe' },
     { name: '15-oceania', hash: '#y=2024&p=all&d=MFN&r=Oceania' },
-    { name: '16-mobile-legend', hash: '', viewport: { width: 390, height: 844 }, click: '#mobile-legend-btn' },
+    { name: '16-mobile-legend', hash: '#y=2024', viewport: { width: 390, height: 844 }, click: '#legend-toggle' },
     { name: '17-high-need', hash: '#y=2024&p=all&d=MFN&r=Global&n=high' },
     { name: '18-2d', hash: '#y=2024&p=all&d=MFN&r=Global&v=2d' },
     { name: '19-2d-africa-panel', hash: '#y=2024&p=all&d=MFN&r=Africa&v=2d&c=NGA' },
     { name: '20-trade-value', hash: '#y=2024&p=all&d=MFN&r=Global&m=value' },
-    { name: '21-mobile-analysis', hash: '', viewport: { width: 390, height: 844 }, click: '#scatter-toggle' },
+    { name: '21-mobile-analysis', hash: '#y=2024', viewport: { width: 390, height: 844 }, click: '#tab-chart' },
     { name: '22-top15', hash: '#y=2024&p=all&d=MFN&r=Global&f=top' },
     { name: '23-region', hash: '#y=2024&p=all&d=MFN&r=Global&f=region' },
-    { name: '24-hover-arcs', hash: '', hoverIso: 'IND' },
-    { name: '10-wide', hash: '', viewport: { width: 1920, height: 1080 } },
+    { name: '24-hover-arcs', hash: '#y=2024', hoverIso: 'IND' },
+    { name: '10-wide', hash: '#y=2024', viewport: { width: 1920, height: 1080 } },
 ];
 
 const browser = await launch();
@@ -50,6 +53,10 @@ for (const s of states) {
     const loadMs = Date.now() - t0;
     await page.waitForTimeout(2200);
     if (s.click) { await page.click(s.click); await page.waitForTimeout(600); }
+    if (s.story != null) {
+        await page.evaluate((i) => { const sc = document.querySelector('.st-scroll'); sc.scrollTop = document.querySelectorAll('.st-step')[i].offsetTop; }, s.story);
+        await page.waitForTimeout(3000);
+    }
     if (s.flat) { await page.click('#view-flat'); await page.waitForTimeout(1400); }
     if (s.hoverIso) {
         const box = await page.locator('#map-container').boundingBox();

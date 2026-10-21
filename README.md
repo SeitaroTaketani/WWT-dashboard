@@ -50,9 +50,12 @@ UN Comtrade country report and run `python scripts/extract_comtrade.py <Country_
 | `src/config.js` | Colours, `VIEW3D` tunables (camera angle, wall height, arc widths…), state |
 | `src/data.js` | Loading, product aggregation, flow filtering (SHC auto threshold), need/tariff quartiles |
 | `src/map3d.js` | Three.js scene: ground texture, tariff walls (shader), arcs, nodes, labels, picking |
-| `src/main.js` | UI wiring, legend, KPIs, tooltip, animation |
-| `src/panel.js` | Country panel |
-| `src/scatter.js` | Need-vs-tariff analysis panel linked to the map |
+| `src/main.js` | UI wiring, legend (on the map), KPI strip, tooltip, animation, phone tab bar |
+| `src/panel.js` | Country panel (right) |
+| `src/scatter.js` | Need-vs-tariff analysis dock (left), linked to the map |
+| `src/timeline.js` | Time line (bottom): trade in scope per year from `data/trend.json`; click or drag to choose the year |
+| `src/story.js` | The story (first screen): chapters, their figures and map scenes (`Map3D.frameLonLat`, `setEmphasis`, `setNodesVisible`) |
+| `src/styles/` | `controls.less` (tabs, fields, popovers), `header`, `kpi`, `map` (overlays, legend, tools, tooltip), `timeline`, `story`, `panels`/`panel` (country panel), `wwt` (analysis dock), `mobile`, `modals` |
 | `src/csv.js`, `src/deepLink.js`, `src/methodology.js`, `src/snapshot.js` | CSV export, shareable URL hash, methodology modal, PNG export |
 | `qa/` | Playwright checks against a running preview server (see below) |
 | `docs/` | [`METHODOLOGY.md`](docs/METHODOLOGY.md), screenshots, and `archive/` (the original plan, build log and hand-off report) |
@@ -73,6 +76,23 @@ node qa/perf.mjs                          # update/year-switch timing and fps
 
 Pass another base URL as the first argument if 8080 is taken (e.g. `node qa/interact.mjs http://localhost:8081/`).
 The browser is found automatically (`PW_CHROME` overrides it); otherwise run `npx playwright install chromium`.
+
+## Screen layout
+
+**Story (first screen, no hash in the address).** The message in five chapters over the full-screen map: where safely managed
+drinking water is lacking (the 40 highest-need economies), the trade (2010–2024), the tariff walls (3D, Africa) with the median
+tariff by need quarter, one economy's landed cost of $100 of equipment, and the share of duties the highest-need economies pay
+against their share of imports. Scrolling moves from chapter to chapter (`src/story.js`); every figure is computed from the loaded
+data for the reference view. "Explore the data" opens the explorer; the explorer's **Story** button opens the story again.
+
+**Explorer.**
+
+Header (title; region, exporter and importer fields; Methodology, Export) · KPI strip (goods, the figures, MFN/applied) ·
+stage: **Need vs tariff** dock (left) | map | country panel (right, slides over the map) · time line (play, year) · two-line footer
+(source and the UN map disclaimer). On the map: what it shows (Importers, Top 15, Regions, All flows; Display) and the view
+(2D / 3D) at the top, the legend bottom left (folds to its title), the map tools bottom right. On a phone the figures scroll
+sideways, Display and the view move into the Filters sheet, and a tab bar (Map · Need vs tariff · Filters) replaces the side panels.
+UI chrome is navy and greys only, flat (2px corners, hairlines, no boxes or shadows except on what floats: menus, tooltip, dialog).
 
 ## Tuning the look
 

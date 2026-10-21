@@ -47,7 +47,7 @@ class CountrySelector {
         list.innerHTML = '';
 
         // ── Geographic Regions ────────────────────────────────────
-        this._addSectionHeader(list, '🌍 Geographic Regions');
+        this._addSectionHeader(list, 'Geographic regions');
         const regionOrder = ['5100', '5200', '5300', '5400', '5500'];
         regionOrder.forEach(contCode => {
             const cont = this.classificationData.regions[contCode];
@@ -85,7 +85,7 @@ class CountrySelector {
         });
 
         // ── Development Status ────────────────────────────────────
-        this._addSectionHeader(list, '📊 Development Status');
+        this._addSectionHeader(list, 'Development status');
         ['1500', '1400', '1610'].forEach(devCode => {
             const devGroup = this.classificationData.development[devCode];
             if (!devGroup) return;

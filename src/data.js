@@ -38,9 +38,10 @@ export const Data = {
     },
 
     // Per-economy import/export totals for every year (small; the panel trend needs no flows/YYYY.json).
-    async loadTrend() {
-        if (!STATE.trend) STATE.trend = await getJSON('data/trend.json');
-        return STATE.trend;
+    // One request however many callers ask (the time line at start-up, the country panel, the CSV export).
+    loadTrend() {
+        this._trend ||= getJSON('data/trend.json').then(t => (STATE.trend = t));
+        return this._trend;
     },
 
     // Imports and exports of the selected goods per year, or null until loadTrend() has resolved.
@@ -67,7 +68,7 @@ export const Data = {
 
     productLabel(product = STATE.product) {
         const { hs, groups, desc } = STATE.products;
-        if (product === 'all') return 'All 16 WWT-related goods';
+        if (product === 'all') return 'All 16 water treatment goods';
         const g = groups.find(x => x.id === product);
         if (g) return `${g.label} (${g.codes.length} HS codes)`;
         const i = hs.indexOf(product);

@@ -9,32 +9,37 @@
 </head>
 <body>
 
-    <!-- ── UNCTAD Header ── -->
+    <!-- ── The story: the message in five chapters over the full-screen map (src/story.js). First screen; a link with a view skips it. ── -->
+    <section id="story" aria-label="Story: tariffs on water treatment equipment and access to safe drinking water">
+        <div class="st-veil" aria-hidden="true"></div>
+        <header class="st-top">
+            <img src="assets/unctad-icon.svg" alt="UNCTAD">
+            <span class="st-org">UN Trade and Development (UNCTAD)</span>
+            <span class="st-sp"></span>
+            <button class="btn-line" type="button" data-st-method>Methodology</button>
+            <button class="btn-line st-top-go" type="button" data-st-explore>Explore the data <span aria-hidden="true">&rarr;</span></button>
+        </header>
+        <div class="st-progress" aria-hidden="true"><i></i></div>
+        <div class="st-scroll" tabindex="0"></div>
+        <nav class="st-bars" aria-label="Chapters"></nav>
+        <p class="st-disclaimer">The boundaries and names shown and the designations used on this map do not imply official endorsement or acceptance by the United Nations.</p>
+    </section>
+
+    <!-- ── UNCTAD Header: title, then WHERE (region, exporters, importers) and the page actions as plain words ── -->
     <header id="main-header">
         <div class="header-inner">
             <div class="header-title">
                 <img src="assets/unctad-icon.svg" alt="UNCTAD" class="header-logo">
                 <div class="header-text">
                     <h3>Wastewater Treatment Technology: Trade &amp; Tariff Monitor</h3>
-                    <h4>UNCTAD &middot; Where safely managed drinking water is scarcest, the tools to treat it face the highest tariffs<span class="header-sources"> &middot; Sources: UN&nbsp;Comtrade, WITS/TRAINS, WHO/UNICEF&nbsp;JMP</span></h4>
+                    <h4>UN Trade and Development (UNCTAD) &middot; Tariffs on the equipment, access to safe drinking water, 2010&ndash;2024</h4>
                 </div>
-            </div>
-
-            <div class="header-controls">
-                <div class="tb-row">
-                    <div class="tb-fld"><span class="tb-cap">Region</span><div class="tb-seg" id="region-group" title="Region shown on the map"><button class="region-btn btn-toggle active" data-region="Global">All</button><button class="region-btn btn-toggle" data-region="Africa">Africa</button><button class="region-btn btn-toggle" data-region="Americas">Americas</button><button class="region-btn btn-toggle" data-region="Asia">Asia</button><button class="region-btn btn-toggle" data-region="Europe">Europe</button><button class="region-btn btn-toggle" data-region="Oceania">Oceania</button></div></div>
-                    <div class="tb-fld" title="Trade year (tariffs and water data are the latest available)"><span class="tb-cap">Year</span>
-                        <select id="year-select" class="tb-sel" aria-label="Trade year"></select></div>
-                    <div class="tb-fld" title="Products: all 16 WWT-related HS codes, a technology group, or a single HS code"><span class="tb-cap">Goods</span>
-                        <select id="product-select" class="tb-sel tb-sel-goods" aria-label="Products"></select></div>
-                    <div class="tb-fld"><span class="tb-cap">Tariff</span>
-                        <div class="tb-seg" id="duty-group" title="Tariff measure shown by the wall height">
-                            <button class="duty-btn btn-toggle active" data-duty="MFN" title="Most-favoured-nation applied rate">MFN</button>
-                            <button class="duty-btn btn-toggle" data-duty="AHS" title="Effectively applied rate, including preferences">Applied</button>
-                        </div></div>
-
-                    <div class="tb-sp"></div>
-
+                <div class="header-actions">
+                    <div class="tb-fld" title="Region: frames the map and limits the corridors and figures to trade within it"><span class="tb-cap">Region</span>
+                        <select id="region-select" class="tb-sel" aria-label="Region">
+                            <option value="Global">World</option><option value="Africa">Africa</option><option value="Americas">Americas</option>
+                            <option value="Asia">Asia</option><option value="Europe">Europe</option><option value="Oceania">Oceania</option>
+                        </select></div>
                     <div class="picker-wrapper tb-fld"><span class="tb-cap">From</span>
                         <button id="exp-btn" class="country-picker-btn" aria-haspopup="true">
                             <span id="exp-label" class="picker-value">All Exporters</span>
@@ -43,7 +48,7 @@
                         </button>
                         <div id="exp-menu" class="country-picker-menu hidden">
                             <div class="picker-search-area">
-                                <input type="text" id="exp-search" placeholder="Search Exporter...">
+                                <input type="text" id="exp-search" placeholder="Search exporter…" aria-label="Search exporter">
                                 <button id="exp-clear-all" class="picker-clear">Clear</button>
                             </div>
                             <div id="exp-list" class="picker-list"></div>
@@ -52,178 +57,177 @@
                     <div class="picker-wrapper tb-fld"><span class="tb-cap">To</span>
                         <button id="imp-btn" class="country-picker-btn" aria-haspopup="true">
                             <span id="imp-label" class="picker-value">All Importers</span>
-                            <span id="imp-count" class="picker-badge hidden" style="background:#b45309"></span>
+                            <span id="imp-count" class="picker-badge hidden"></span>
                             <svg class="tb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                         </button>
                         <div id="imp-menu" class="country-picker-menu hidden">
                             <div class="picker-search-area">
-                                <input type="text" id="imp-search" placeholder="Search Importer...">
+                                <input type="text" id="imp-search" placeholder="Search importer…" aria-label="Search importer">
                                 <button id="imp-clear-all" class="picker-clear">Clear</button>
                             </div>
                             <div id="imp-list" class="picker-list"></div>
                         </div>
                     </div>
-                </div>
-
-                <div class="tb-row">
-                    <div class="tb-fld"><span class="tb-cap">Map</span>
-                        <div class="tb-seg" id="view-group" title="2D: flat map, circles coloured by tariff · 3D: tilted map with tariff walls">
-                            <button class="view-btn btn-toggle active" data-view="2d">2D</button>
-                            <button class="view-btn btn-toggle" data-view="3d">3D walls</button>
-                        </div></div>
-                    <div class="tb-fld"><span class="tb-cap">Show</span>
-                        <div class="tb-seg" id="flowview-group" title="What to draw: importer circles only (hover an economy for its suppliers), the 15 largest duty corridors into the highest-need economies, corridors grouped by importing region, or all corridors">
-                            <button class="flowview-btn btn-toggle active" data-flowview="importers">Importers</button>
-                            <button class="flowview-btn btn-toggle" data-flowview="top" title="15 largest duty corridors into the highest-need economies">Top 15</button>
-                            <button class="flowview-btn btn-toggle" data-flowview="region" title="Supplier → importing region">Regions</button>
-                            <button class="flowview-btn btn-toggle" data-flowview="all">All</button>
-                        </div></div>
-                    <div class="tb-fld"><span class="tb-cap">Display</span>
-                        <button id="display-btn" class="tb-sel tb-sel-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="display-pop" title="Circle size, arc colour, flow direction and minimum flow">
-                            <span id="display-summary">Duties · duty rate</span><svg class="tb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                        </button>
-                        <div id="display-pop" class="tb-pop hidden" role="group" aria-label="Display options">
-                            <div class="tb-pop-row"><span class="tb-cap">Size by</span>
-                                <div class="tb-seg" id="metric-group" title="Circle size and arc width: estimated import duties paid, or the trade value">
-                                    <button class="metric-btn btn-toggle active" data-metric="duty">Duties paid</button>
-                                    <button class="metric-btn btn-toggle" data-metric="value">Trade value</button>
-                                </div></div>
-                            <div class="tb-pop-row"><span class="tb-cap">Arc colour</span>
-                                <div class="tb-seg" id="arccolor-group" title="Arc colour: effective duty rate on the corridor (duties ÷ trade value), or North/South category">
-                                    <button class="arccolor-btn btn-toggle active" data-arccolor="rate">Duty rate</button>
-                                    <button class="arccolor-btn btn-toggle" data-arccolor="ns">North / South</button>
-                                </div></div>
-                            <div class="tb-pop-row tb-pop-all" id="flow-filter-group" title="Filter by economic flow direction"><span class="tb-cap">Flows</span>
-                                <span class="tb-checks">
-                                    <label class="flow-label flow-ns" title="Trade from developed to developing economies"><input type="checkbox" class="flow-checkbox" value="north-south" checked><span>N&rarr;S</span></label>
-                                    <label class="flow-label flow-sn" title="Trade from developing to developed economies"><input type="checkbox" class="flow-checkbox" value="south-north" checked><span>S&rarr;N</span></label>
-                                    <label class="flow-label flow-ss" title="Trade between developing economies"><input type="checkbox" class="flow-checkbox" value="south-south" checked><span>S&rarr;S</span></label>
-                                    <label class="flow-label flow-nn" title="Trade between developed economies"><input type="checkbox" class="flow-checkbox" value="north-north" checked><span>N&rarr;N</span></label>
-                                </span></div>
-                            <div class="tb-pop-row tb-pop-all" id="threshold-group" title="Minimum trade flow shown as an arc"><span class="tb-cap">Min. flow</span>
-                                <div class="tb-seg">
-                                    <button class="threshold-btn btn-toggle active" data-threshold="auto">Auto</button>
-                                    <button class="threshold-btn btn-toggle" data-threshold="100000000">$100M</button>
-                                    <button class="threshold-btn btn-toggle" data-threshold="10000000">$10M</button>
-                                    <button class="threshold-btn btn-toggle" data-threshold="1000000">$1M</button>
-                                    <button class="threshold-btn btn-toggle" data-threshold="100000">$100k</button>
-                                </div></div>
-                            <p class="tb-pop-hint">Flow direction and minimum flow apply when <b>Show &rarr; All</b> is selected.</p>
-                        </div>
-                    </div>
-
-                    <div class="tb-sp"></div>
-
+                    <button id="story-btn" class="btn-line" type="button" title="The message in five chapters">Story</button>
+                    <button id="methodology-btn" class="btn-line" type="button">Methodology</button>
                     <div class="picker-wrapper" id="export-wrapper">
-                        <button id="export-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Download the current view as CSV">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Export
-                        </button>
+                        <button id="export-btn" class="btn-line" type="button" aria-haspopup="true" aria-expanded="false" title="Download the current view, or copy a link to it">Export<svg class="tb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
                         <div id="export-menu" class="hidden" role="menu">
                             <div class="export-menu-hdr"><span>Current view</span><span id="export-scope" class="export-scope">—</span></div>
                             <button class="export-opt" data-export="flows" role="menuitem">
-                                <span class="export-opt-title">Trade flows</span>
+                                <span class="export-opt-title">Trade flows (CSV)</span>
                                 <span class="export-opt-sub">One row per corridor in scope · USD</span>
                             </button>
                             <button class="export-opt" data-export="countries" role="menuitem">
-                                <span class="export-opt-title">Country indicators</span>
+                                <span class="export-opt-title">Country indicators (CSV)</span>
                                 <span class="export-opt-sub">Water access, MFN &amp; applied tariffs, imports, exports</span>
                             </button>
                             <button class="export-opt" data-export="png" role="menuitem">
                                 <span class="export-opt-title">Map image (PNG)</span>
                                 <span class="export-opt-sub">Current view with title, legend and sources</span>
                             </button>
+                            <button class="export-opt" data-export="link" role="menuitem">
+                                <span class="export-opt-title" id="export-link-title">Copy link</span>
+                                <span class="export-opt-sub">A link that opens exactly this view</span>
+                            </button>
                             <div class="export-menu-foot">The arc display threshold is not applied to CSV exports.</div>
                         </div>
                     </div>
-                    <button id="anim-btn" title="Play trade flows 2010–2024">&#9654; Animate</button>
                 </div>
             </div>
         </div>
     </header>
 
-    <!-- ── Legend Bar ── -->
-    <div id="legend-panel">
-        <div class="legend-mobile-header">
-            <span>Legend</span>
-            <button id="mobile-legend-close" class="btn-close" aria-label="Close legend">
-                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-        </div>
-        <div id="legend-content"></div>
-        <div id="total-stats" title="Value of the arcs drawn on the map, out of everything in scope">
-            <span class="stat-label">Arcs shown</span><span class="stat-val" id="stat-value">—</span>
-            <span class="stat-label">of</span><span class="stat-secondary" id="stat-bilateral">—</span>
-            <span id="stat-coverage"></span>
-        </div>
-    </div>
-
-    <!-- ── KPI Bar ── -->
+    <!-- ── KPI strip: WHAT (goods, tariff measure) and the figures it gives ── -->
     <div id="kpi-bar">
-        <div class="kpi-inner">
-            <div class="kpi-item" title="Active filter"><span class="kpi-label">Scope</span><span class="kpi-value" id="kpi-scope">Global</span></div>
-            <div class="kpi-divider"></div>
-            <div class="kpi-item kpi-item-col kpi-lead kpi-message" title="Median simple-average tariff of the quarter of economies with the largest share of population without safely managed drinking water, versus the quarter with the smallest share">
-                <span class="kpi-label">Tariff · highest-need quarter</span>
-                <span class="kpi-value kpi-value-need" id="kpi-need-high">—</span>
-            </div>
-            <div class="kpi-item kpi-item-col kpi-lead" title="Median tariff of the quarter of economies with the smallest share of population without safely managed drinking water">
-                <span class="kpi-label">Tariff · lowest-need quarter</span>
-                <span class="kpi-value" id="kpi-need-low">—</span>
-            </div>
-            <div class="kpi-item kpi-item-col kpi-lead" title="Ratio between the two medians: how many times higher the tariff is where need is greatest">
-                <span class="kpi-label">Gap</span>
-                <span class="kpi-value kpi-value-gap" id="kpi-need-gap">—</span>
-            </div>
-            <div class="kpi-divider"></div>
-            <div class="kpi-item kpi-item-col" title="Estimated import duties on the selected goods, all corridors in scope: trade value × importer's tariff per HS code (intra-EU trade duty-free)">
-                <span class="kpi-label" id="kpi-duty-label">Est. duties paid</span>
-                <span class="kpi-value kpi-value-duty" id="kpi-duty">—</span>
-            </div>
-            <div class="kpi-item kpi-item-col" title="Estimated duties paid by importers in the global highest-need quarter (share of population without safely managed drinking water)">
-                <span class="kpi-label">…by highest-need importers</span>
-                <span class="kpi-value kpi-value-duty" id="kpi-duty-high">—</span>
-            </div>
-            <div class="kpi-item kpi-item-col" title="Estimated duties ÷ value of imports (corridors whose importer has tariff data): trade-weighted effective duty rate. Globally this is the UN yellow of the arc colours (the tick on the legend bar)">
-                <span class="kpi-label">Effective duty rate</span>
-                <span class="kpi-value" id="kpi-duty-rate">—</span>
-            </div>
-            <div class="kpi-divider"></div>
-            <div class="kpi-item kpi-item-col" id="kpi-total-item" title="Measure of the arcs on the map (after the display threshold)"><span class="kpi-label" id="kpi-total-label">Arcs shown</span><span class="kpi-value" id="kpi-total">—</span><span id="kpi-flows" class="hidden"></span></div>
-            <div class="kpi-divider" id="kpi-total-div"></div>
-            <div class="kpi-item kpi-item-col" title="Largest exporter in scope (all partners, before the display threshold)"><span class="kpi-label">#1 Exporter</span><span class="kpi-value kpi-value-exp" id="kpi-top-exp">—</span></div>
-            <div class="kpi-divider"></div>
-            <div class="kpi-item kpi-item-col" title="Largest importer in scope by the arc measure (duties paid or trade value), before the display threshold"><span class="kpi-label" id="kpi-top-imp-label">#1 Duty payer</span><span class="kpi-value kpi-value-imp" id="kpi-top-imp">—</span></div>
+        <div class="kpi-ctx">
+            <select id="product-select" class="tb-sel kpi-goods" aria-label="Goods" title="Goods: all 16 water treatment products (HS 6-digit), a technology group, or one product"></select>
+            <span class="kpi-ctx-sub"><span id="kpi-scope">Global</span> &middot; <span id="kpi-year">2024</span></span>
         </div>
+        <div class="kpi-divider"></div>
+        <div class="kpi-inner" aria-live="polite">
+            <div class="kpi-item kpi-lead" title="Median simple-average tariff of the quarter of economies with the largest share of population without safely managed drinking water, and of the quarter with the smallest share">
+                <span class="kpi-value"><span id="kpi-need-high" class="c-hi">—</span><i class="kpi-sep">&middot;</i><span id="kpi-need-low" class="c-lo">—</span></span>
+                <span class="kpi-label">median tariff where safe water is scarcest · most available</span>
+            </div>
+            <div class="kpi-item kpi-lead" title="Ratio between the two medians: how many times higher the tariff is where need is greatest">
+                <span class="kpi-value" id="kpi-need-gap">—</span>
+                <span class="kpi-label">higher</span>
+            </div>
+            <div class="kpi-divider"></div>
+            <div class="kpi-item" title="Estimated import duties on the selected goods, all corridors in scope: trade value × importer's tariff per HS code (intra-EU trade duty-free)">
+                <span class="kpi-value c-duty" id="kpi-duty">—</span>
+                <span class="kpi-label" id="kpi-duty-label">est. duties paid</span>
+            </div>
+            <div class="kpi-item" title="Estimated duties paid by importers in the global highest-need quarter (share of population without safely managed drinking water)">
+                <span class="kpi-value c-duty" id="kpi-duty-high">—</span>
+                <span class="kpi-label" id="kpi-duty-high-label">of it by the highest-need economies</span>
+            </div>
+        </div>
+        <div class="tb-fld" id="duty-fld"><span class="tb-cap">Tariff</span>
+            <div class="tb-seg" id="duty-group" role="group" aria-label="Tariff measure">
+                <button class="duty-btn btn-toggle active" data-duty="MFN" title="Most-favoured-nation applied rate">MFN</button>
+                <button class="duty-btn btn-toggle" data-duty="AHS" title="Effectively applied rate, including preferences">Applied</button>
+            </div></div>
     </div>
 
     <main>
         <div class="map-area">
-            <div id="map-container" role="img" aria-label="Tilted world map: ground colour shows the share of the population without safely managed drinking water, walls along borders show tariffs on water treatment goods, arcs show trade flows. Use the Need vs tariff chart or the country pickers for keyboard access."></div>
-            <div id="tooltip" role="tooltip"></div>
-            <div id="map-badge" aria-live="polite"><span id="mb-year">2024</span><span id="mb-meta"></span></div>
+            <!-- The map and everything laid on it. Moves right when the analysis dock is open. -->
+            <div id="mapwrap">
+                <div id="map-container" role="img" aria-label="World map: ground colour shows the share of the population without safely managed drinking water, circle colour (2D) or walls along borders (3D) show tariffs on water treatment goods, arcs show trade flows. Use the Need vs tariff chart or the country pickers for keyboard access."></div>
 
-            <!-- View controls -->
-            <div id="view-controls" aria-label="Map view controls">
-                <button id="view-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
-                <button id="view-zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button>
-                <button id="view-reset" title="Reset view" aria-label="Reset view">
-                    <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6M5.6 15A8 8 0 0 0 19 17M18.4 9A8 8 0 0 0 5 7"/></svg>
-                </button>
-                <button id="view-flat" title="Switch between the tilted 3D view and a near top-down view" aria-pressed="false">Top</button>
+                <div class="map-top">
+                    <div class="tb-fld map-top-l">
+                        <button id="scatter-toggle" class="btn-line" type="button" aria-pressed="false" aria-controls="analysis-panel" title="Show need vs tariff: the chart behind the map">Need vs tariff<span aria-hidden="true"> &rsaquo;</span></button>
+                        <span class="tb-cap">Map shows</span>
+                        <div class="tb-seg" id="flowview-group" role="group" aria-label="What the map shows" title="What to draw: importer circles only (hover an economy for its suppliers), the 15 largest duty corridors into the highest-need economies, corridors grouped by importing region, or all corridors">
+                            <button class="flowview-btn btn-toggle active" data-flowview="importers" title="Importer circles; hover an economy to see its suppliers">Importers</button>
+                            <button class="flowview-btn btn-toggle" data-flowview="top" title="15 largest duty corridors into the highest-need economies">Top 15</button>
+                            <button class="flowview-btn btn-toggle" data-flowview="region" title="Supplier → importing region">Regions</button>
+                            <button class="flowview-btn btn-toggle" data-flowview="all" title="All corridors above the minimum flow">All flows</button>
+                            <div class="tb-more">
+                                <button id="display-btn" class="btn-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="display-pop" title="Circle size, arc colour, flow direction and minimum flow">
+                                    Options<svg class="tb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                                </button>
+                                <div id="display-pop" class="tb-pop hidden" role="group" aria-label="Display options">
+                                    <div class="tb-pop-row"><span class="tb-cap">Size by</span>
+                                        <div class="tb-seg" id="metric-group" title="Circle size and arc width: estimated import duties paid, or the trade value">
+                                            <button class="metric-btn btn-toggle active" data-metric="duty">Duties paid</button>
+                                            <button class="metric-btn btn-toggle" data-metric="value">Trade value</button>
+                                        </div></div>
+                                    <div class="tb-pop-row"><span class="tb-cap">Arc colour</span>
+                                        <div class="tb-seg" id="arccolor-group" title="Arc colour: effective duty rate on the corridor (duties ÷ trade value), or North/South category">
+                                            <button class="arccolor-btn btn-toggle active" data-arccolor="rate">Duty rate</button>
+                                            <button class="arccolor-btn btn-toggle" data-arccolor="ns">North / South</button>
+                                        </div></div>
+                                    <div class="tb-pop-row tb-pop-all" id="flow-filter-group" title="Filter by economic flow direction"><span class="tb-cap">Flows</span>
+                                        <span class="tb-checks">
+                                            <label class="flow-label flow-ns" title="Trade from developed to developing economies"><input type="checkbox" class="flow-checkbox" value="north-south" checked><span>N&rarr;S</span></label>
+                                            <label class="flow-label flow-sn" title="Trade from developing to developed economies"><input type="checkbox" class="flow-checkbox" value="south-north" checked><span>S&rarr;N</span></label>
+                                            <label class="flow-label flow-ss" title="Trade between developing economies"><input type="checkbox" class="flow-checkbox" value="south-south" checked><span>S&rarr;S</span></label>
+                                            <label class="flow-label flow-nn" title="Trade between developed economies"><input type="checkbox" class="flow-checkbox" value="north-north" checked><span>N&rarr;N</span></label>
+                                        </span></div>
+                                    <div class="tb-pop-row tb-pop-all" id="threshold-group" title="Minimum trade flow shown as an arc"><span class="tb-cap">Min. flow</span>
+                                        <div class="tb-seg">
+                                            <button class="threshold-btn btn-toggle active" data-threshold="auto">Auto</button>
+                                            <button class="threshold-btn btn-toggle" data-threshold="100000000">$100M</button>
+                                            <button class="threshold-btn btn-toggle" data-threshold="10000000">$10M</button>
+                                            <button class="threshold-btn btn-toggle" data-threshold="1000000">$1M</button>
+                                            <button class="threshold-btn btn-toggle" data-threshold="100000">$100k</button>
+                                        </div></div>
+                                    <p class="tb-pop-hint">Flow direction and minimum flow apply when <b>Map shows &rarr; All flows</b> is selected.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tb-fld map-top-r">
+                        <div class="tb-seg" id="view-group" role="group" aria-label="Map view" title="2D: flat map, circles coloured by tariff · 3D: tilted map with tariff walls">
+                            <button class="view-btn btn-toggle active" data-view="2d">2D map</button>
+                            <button class="view-btn btn-toggle" data-view="3d">3D walls</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom left: the 3D wall ruler above the legend -->
+                <div class="map-bl">
+                    <div id="wall-scale" aria-hidden="true"></div>
+                    <div id="legend-panel" class="legend">
+                        <button id="legend-toggle" class="lg-x" type="button" aria-expanded="true" aria-controls="legend-content" title="Hide the legend"><span aria-hidden="true">&minus;</span></button>
+                        <span class="lg-t">Legend</span>
+                        <div id="legend-content"></div>
+                        <div id="total-stats" title="Value of the arcs drawn on the map, out of everything in scope">
+                            <span class="stat-label">Arcs shown</span><span class="stat-val" id="stat-value">—</span>
+                            <span class="stat-label">of</span><span class="stat-secondary" id="stat-bilateral">—</span>
+                            <span id="stat-coverage"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map tools: one strip split by hairlines -->
+                <div id="view-controls" class="zoomctl" aria-label="Map view controls">
+                    <button id="view-zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+                    <button id="view-zoom-out" type="button" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                    <button id="view-reset" type="button" title="Reset view" aria-label="Reset view">
+                        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6M5.6 15A8 8 0 0 0 19 17M18.4 9A8 8 0 0 0 5 7"/></svg>
+                    </button>
+                    <button id="view-flat" type="button" title="Switch between the tilted 3D view and a near top-down view" aria-pressed="false">Top</button>
+                    <button id="view-png" type="button" title="Download this view as an image (PNG)" aria-label="Download this view as an image">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+                    </button>
+                </div>
+                <div id="view-hint">Drag to pan &middot; scroll to zoom<span class="hint-3d"> &middot; right-drag to tilt</span></div>
+                <div id="tooltip" role="tooltip"></div>
             </div>
-            <div id="wall-scale" aria-hidden="true"></div>
 
-            <!-- Need vs tariff analysis panel (docked left, linked to the map) -->
-            <button id="scatter-toggle" type="button" aria-pressed="false" aria-controls="analysis-panel" title="Show need vs tariff: the chart behind the map">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><circle cx="8" cy="15" r="1.6"/><circle cx="12" cy="11" r="1.6"/><circle cx="17" cy="7" r="1.6"/><circle cx="15" cy="14" r="1.6"/></svg>
-                Need vs tariff
-            </button>
+            <!-- WHAT the map says: need vs tariff (docked left, linked to the map) -->
             <aside id="analysis-panel" aria-label="Need versus tariff analysis">
                 <div id="ap-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the chart panel" tabindex="0" title="Drag to resize · double-click to reset"></div>
-                <button id="analysis-close" class="btn-close" aria-label="Close panel">
-                    <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                <button id="analysis-close" class="btn-close" aria-label="Close panel" title="Close">
+                    <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
                 <div class="ap-body">
+                    <div class="dock-head"><span class="cap">Need vs tariff</span><span class="dock-sub" id="ap-scope"></span></div>
                     <div id="ap-insight" class="ap-insight"></div>
                     <div class="sc-wrap">
                         <svg id="scatter-svg" width="100%" role="img" aria-label="Scatter plot of import tariff against the share of the population without safely managed drinking water. Economies in the high need and high tariff group are listed below the chart."></svg>
@@ -242,62 +246,60 @@
                         <div class="ap-section-head">
                             <span class="ap-label">What $100 of equipment costs at the border</span>
                         </div>
-                        <div class="ap-sub2">High need · high tariff group vs medians · bar = tariff added to $100 · <span id="ladder-measure"></span></div>
+                        <div class="ap-sub2">Economies with high need and a high tariff · bar = tariff added · <span id="ladder-measure"></span></div>
                         <div id="hh-refs"></div>
                         <div id="hh-list"></div>
-                        <button id="hh-more" class="ap-more" type="button" hidden></button>
+                        <button id="hh-more" class="ap-more btn-line" type="button" hidden></button>
                     </div>
                 </div>
             </aside>
-            </div>
-            <div id="view-hint">Drag to pan &middot; scroll to zoom &middot; right-drag to tilt</div>
 
-            <!-- Country panel -->
+            <!-- Country panel (right) -->
             <div id="insight-panel" aria-live="polite">
                 <div class="panel-header">
                     <div class="panel-title-group">
                         <div class="panel-country-name-row"><div id="panel-country-name">—</div></div>
                         <div id="panel-country-meta">—</div>
                     </div>
-                    <button id="panel-export-btn" class="focus-export-btn" title="Download this economy's data (CSV)">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-                        CSV
-                    </button>
-                    <button id="panel-close-btn" class="btn-close" title="Close" aria-label="Close panel">
-                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    <button id="panel-export-btn" class="btn-line" type="button" title="Download this economy's data (CSV)">CSV</button>
+                    <button id="panel-close-btn" class="btn-close" type="button" title="Close (Esc)" aria-label="Close panel">
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
                 <div id="panel-body"></div>
             </div>
 
-            <!-- Mobile FABs -->
-            <button id="mobile-legend-btn">
-                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/></svg>
-                Legend
-            </button>
-            <button id="mobile-filter-btn">
-                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-                Filters
-                <span id="mobile-filter-badge" class="filter-badge"></span>
-            </button>
-            <div id="mobile-legend-backdrop" class="hidden"></div>
             <div id="mobile-filter-backdrop" class="hidden"></div>
             <div id="mobile-country-backdrop" class="hidden"></div>
 
             <div id="loader">
                 <div class="loader-spinner"></div>
-                <p>Loading data...</p>
+                <p>Loading trade data…</p>
             </div>
             <div id="webgl-error" class="hidden">
-                <p><strong>3D view unavailable.</strong> This dashboard needs WebGL. Please use a recent version of Chrome, Edge, Firefox or Safari.</p>
+                <p><strong>Map unavailable.</strong> This dashboard needs WebGL 2. Please use a recent version of Chrome, Edge, Firefox or Safari.</p>
             </div>
         </div>
     </main>
 
+    <!-- ── WHEN: the year, as a time line of the trade in scope ── -->
+    <section id="timeline" aria-label="Year">
+        <button id="anim-btn" class="icon" type="button" aria-label="Play the years 2010–2024" title="Play the years 2010–2024">&#9654;</button>
+        <div class="tl-year"><span class="cap">When</span>
+            <select id="year-select" class="tl-sel" aria-label="Trade year"></select></div>
+        <div id="tl" class="tl"></div>
+    </section>
+
+    <!-- Phone: what covers the map -->
+    <nav id="tabbar" aria-label="Views">
+        <button type="button" data-tab="map" class="on" aria-pressed="true">Map</button>
+        <button type="button" data-tab="chart" id="tab-chart" aria-pressed="false">Need vs tariff</button>
+        <button type="button" data-tab="filters" id="mobile-filter-btn" aria-pressed="false">Filters<span id="mobile-filter-badge" class="filter-badge"></span></button>
+    </nav>
+
     <footer id="map-footer">
-        <p><strong>Sources:</strong> UN Comtrade (16 HS&nbsp;6-digit water and wastewater treatment-related goods; importer-reported values, exporter-reported mirror values where importers do not report); WITS/TRAINS simple-average tariffs, latest available year; WHO/UNICEF JMP 2024 (population without safely managed drinking-water services).</p>
-        <p><strong>Note:</strong> Ground colour shows water-access need; wall height and colour (3D) or circle colour (2D) show the tariff (capped at 20%); circles show estimated duties paid by each importer (trade value × importer's tariff), coloured by the effective duty rate; arcs (on hover, or via "Show") run from supplier to importer and widen towards the importer. Many of the HS codes are also used outside water treatment. Symbolic rings mark small economies whose borders are too small to draw.</p>
-        <p class="footer-method-link"><button id="methodology-btn" class="footer-link-btn">Methodology &amp; Data Sources</button></p>
+        <p><strong>Source:</strong> UNCTAD calculations based on UN Comtrade, WITS/TRAINS and WHO/UNICEF JMP 2024. Duties are estimates (trade value × the importer's tariff on each product). <button id="footer-method" class="footer-link" type="button">Methodology</button></p>
+        <p>The boundaries and names shown and the designations used on this map do not imply official endorsement or acceptance by the United Nations. Dotted and dashed lines represent approximate borders for which the final status has not yet been agreed.</p>
     </footer>
 
     <!-- ── Methodology Modal ── -->
@@ -329,14 +331,14 @@
         <div class="sheet-body">
             <div class="sheet-section">
                 <div class="section-label">Map</div>
-                <div style="display:flex;gap:8px">
+                <div class="sheet-seg">
                     <button class="view-btn btn-toggle-lg active" data-view="2d">2D map</button>
                     <button class="view-btn btn-toggle-lg" data-view="3d">3D walls</button>
                 </div>
             </div>
             <div class="sheet-section">
                 <div class="section-label">Show</div>
-                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                <div class="sheet-seg">
                     <button class="flowview-btn btn-toggle-lg active" data-flowview="importers">Importers</button>
                     <button class="flowview-btn btn-toggle-lg" data-flowview="top">Top 15 · high need</button>
                     <button class="flowview-btn btn-toggle-lg" data-flowview="region">By region</button>
@@ -345,21 +347,21 @@
             </div>
             <div class="sheet-section">
                 <div class="section-label">Size</div>
-                <div style="display:flex;gap:8px">
+                <div class="sheet-seg">
                     <button class="metric-btn btn-toggle-lg active" data-metric="duty">Duties paid</button>
                     <button class="metric-btn btn-toggle-lg" data-metric="value">Trade value</button>
                 </div>
             </div>
             <div class="sheet-section">
                 <div class="section-label">Arc colour</div>
-                <div style="display:flex;gap:8px">
+                <div class="sheet-seg">
                     <button class="arccolor-btn btn-toggle-lg active" data-arccolor="rate">Duty rate</button>
                     <button class="arccolor-btn btn-toggle-lg" data-arccolor="ns">North/South</button>
                 </div>
             </div>
             <div class="sheet-section">
                 <div class="section-label">Region</div>
-                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                <div class="sheet-seg">
                     <button class="region-btn btn-toggle-lg active" data-region="Global">All</button>
                     <button class="region-btn btn-toggle-lg" data-region="Africa">Africa</button>
                     <button class="region-btn btn-toggle-lg" data-region="Americas">Americas</button>
@@ -378,34 +380,38 @@
             </div>
             <div class="sheet-section">
                 <div class="section-label">Tariff</div>
-                <div style="display:flex;gap:8px">
+                <div class="sheet-seg">
                     <button class="duty-btn btn-toggle-lg active" data-duty="MFN">MFN</button>
                     <button class="duty-btn btn-toggle-lg" data-duty="AHS">Applied (AHS)</button>
                 </div>
             </div>
             <div class="sheet-section">
                 <div class="section-label">Importers</div>
-                <div style="display:flex;gap:8px">
+                <div class="sheet-seg">
                     <button class="need-btn btn-toggle-lg active" data-need="all">All</button>
                     <button class="need-btn btn-toggle-lg" data-need="high">High need (top quarter)</button>
                 </div>
             </div>
             <div class="sheet-section">
                 <div class="section-label">Flow Direction</div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                    <label class="flow-label-lg"><input type="checkbox" class="flow-checkbox" value="north-south" checked style="accent-color:#009EDB"><span style="color:#009EDB">N → S</span></label>
-                    <label class="flow-label-lg"><input type="checkbox" class="flow-checkbox" value="south-north" checked style="accent-color:#72BF44"><span style="color:#27833a">S → N</span></label>
-                    <label class="flow-label-lg"><input type="checkbox" class="flow-checkbox" value="south-south" checked style="accent-color:#FBAF17"><span style="color:#b45309">S → S</span></label>
-                    <label class="flow-label-lg"><input type="checkbox" class="flow-checkbox" value="north-north" checked style="accent-color:#AEA29A"><span style="color:#6e6259">N → N</span></label>
+                <div class="sheet-flows">
+                    <label class="flow-label-lg"><input type="checkbox" class="flow-checkbox" value="north-south" checked style="accent-color:#009EDB"><span>N → S</span></label>
+                    <label class="flow-label-lg"><input type="checkbox" class="flow-checkbox" value="south-north" checked style="accent-color:#72BF44"><span>S → N</span></label>
+                    <label class="flow-label-lg"><input type="checkbox" class="flow-checkbox" value="south-south" checked style="accent-color:#FBAF17"><span>S → S</span></label>
+                    <label class="flow-label-lg"><input type="checkbox" class="flow-checkbox" value="north-north" checked style="accent-color:#AEA29A"><span>N → N</span></label>
                 </div>
             </div>
             <div class="sheet-section">
-                <div class="section-label">Download CSV (current view)</div>
-                <div style="display:flex;flex-direction:column;gap:8px">
-                    <button class="picker-btn-full" data-export="flows" type="button">Trade flows</button>
-                    <button class="picker-btn-full" data-export="countries" type="button">Country indicators</button>
+                <div class="section-label">Download and share</div>
+                <div class="sheet-links">
+                    <button class="btn-line" data-export="flows" type="button">Trade flows (CSV)</button>
+                    <button class="btn-line" data-export="countries" type="button">Country indicators (CSV)</button>
+                    <button class="btn-line" data-export="png" type="button">Map image (PNG)</button>
+                    <button class="btn-line" id="m-link-btn" type="button">Copy link to this view</button>
+                    <button class="btn-line" id="m-methodology-btn" type="button">Methodology &amp; data sources</button>
                 </div>
             </div>
+            <p class="sheet-source"><strong>Source:</strong> UNCTAD calculations based on UN Comtrade, WITS/TRAINS and WHO/UNICEF JMP 2024. The boundaries and names shown and the designations used on the map do not imply official endorsement or acceptance by the United Nations.</p>
         </div>
     </div>
 

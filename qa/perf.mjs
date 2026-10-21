@@ -7,7 +7,7 @@ const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
 // 1. Cost of each stage of a data update
-await page.goto(BASE);
+await page.goto(BASE + '#y=2024');
 await page.waitForFunction(() => window.__wwtReady === true);
 await page.waitForTimeout(1500);
 console.log(await page.evaluate(async () => {

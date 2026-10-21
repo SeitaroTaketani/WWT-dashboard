@@ -1,6 +1,6 @@
 // Country detail panel (SHC "insight panel" styling).
 import * as d3 from 'd3';
-import { CONFIG, STATE, fmtUSD, fmtPct } from './config.js';
+import { CONFIG, STATE, TARIFF_SCALE, fmtUSD, fmtPct } from './config.js';
 import { Data } from './data.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,6 +12,10 @@ export const Panel = {
         $('panel-body').addEventListener('click', (e) => {
             const el = e.target.closest('[data-iso]');
             if (el) onSelect(el.dataset.iso);
+        });
+        $('panel-body').addEventListener('keydown', (e) => {
+            const el = e.target.closest('[data-iso]');
+            if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(el.dataset.iso); }
         });
     },
 
@@ -35,40 +39,44 @@ export const Panel = {
     render(iso) {
         const c = STATE.countries[iso] || { name: iso };
         $('panel-country-name').textContent = c.name;
-        const badges = [
-            c.region,
-            c.dev === 'north' ? 'Developed' : 'Developing',
-            c.ldc ? '<span class="si-badge badge-ldc">LDC</span>' : '',
-            c.sids ? '<span class="si-badge badge-sids">SIDS</span>' : '',
-        ].filter(Boolean);
-        $('panel-country-meta').innerHTML = badges.join(' · ');
+        // What the economy is, in words separated by dots; the groups UNCTAD follows (LDC, SIDS) are navy
+        const tags = [
+            [c.region, 'grey'],
+            [c.dev === 'north' ? 'Developed' : 'Developing', 'grey'],
+            c.ldc ? ['LDC', ''] : null,
+            c.sids ? ['SIDS', ''] : null,
+        ].filter(t => t && t[0]);
+        $('panel-country-meta').innerHTML = `<div class="tags">${tags.map(([t, cls]) => `<span class="tag ${cls}">${t}</span>`).join('')}</div>`;
 
         const w = STATE.water[iso];
         const idx = Data.productIndices();
         const mfn = Data.tariffFor(iso, 'MFN', idx);
         const ahs = Data.tariffFor(iso, 'AHS', idx);
         const tot = Data.countryTotals(iso);
+        const na = (txt) => `<span class="na">${txt}</span>`;
+        const tcls = (t) => (t ? (t.value > TARIFF_SCALE.median ? 'hi' : 'lo') : '');
 
-        let html = this._stats([
-            { cls: 'need', label: 'Without safely managed water', value: w ? fmtPct(w.without) : '—', sub: w ? `urban ${fmtPct(w.urban)} · rural ${fmtPct(w.rural)}` : 'no JMP estimate' },
-            { cls: 'tariff', label: 'MFN tariff', value: mfn ? fmtPct(mfn.value) : '—', sub: mfn ? `${mfn.year} · ${mfn.n} HS lines` : 'no data' },
-            { label: 'Applied tariff (AHS)', value: ahs ? fmtPct(ahs.value) : '—', sub: ahs ? `${ahs.year} · incl. preferences` : 'no data' },
+        let html = this._facts([
+            { cls: 'need', value: w ? fmtPct(w.without) : na('no estimate'), label: 'without safely managed drinking water', sub: w ? `urban ${fmtPct(w.urban)} · rural ${fmtPct(w.rural)}` : 'WHO/UNICEF JMP has no estimate' },
+            { cls: tcls(mfn), value: mfn ? fmtPct(mfn.value) : na('no data'), label: 'MFN tariff, simple average', sub: mfn ? `${mfn.year} · ${mfn.n} HS lines` : '' },
+            { cls: tcls(ahs), value: ahs ? fmtPct(ahs.value) : na('no data'), label: 'applied tariff, incl. preferences', sub: ahs ? `${ahs.year}` : '' },
+            { cls: 'duty', value: tot?.duty != null ? fmtUSD(tot.duty) : na('no tariff data'), label: `est. duties paid ${STATE.year} (${STATE.duty === 'MFN' ? 'MFN' : 'applied'})`, sub: tot?.duty != null && tot.imp ? `${fmtPct(tot.duty / tot.imp * 100, 2)} of imports` : '' },
         ]);
 
         html += this._rankNarrative(iso, w, STATE.duty === 'MFN' ? mfn : ahs);
-        html += this._groupBars(iso);
         html += this._tradeBlock(iso, tot);
         html += this._trend(iso, idx);
+        html += this._groupBars(iso);
         html += this._suppliers(iso, tot);
         html += this._hsTable(iso);
         html += `<div class="si-foot">Goods: ${Data.productLabel()}. Tariffs: WITS/TRAINS simple averages. Trade: UN Comtrade, importer-reported with exporter mirror fallback.</div>`;
         $('panel-body').innerHTML = html;
     },
 
-    // Three figures in a row, separated by hairlines (no tinted cards): label, value, one line of context
-    _stats(items) {
-        return `<div class="ps-stats">${items.map(i => `<div class="ps-stat ${i.cls || ''}">
-            <div class="ps-label">${i.label}</div><div class="ps-value">${i.value}</div>${i.sub ? `<div class="ps-sub">${i.sub}</div>` : ''}</div>`).join('')}</div>`;
+    // Key figures: a ledger of two columns ruled by hairlines; the figure is the emphasis, its words under it
+    _facts(items) {
+        return `<div class="facts">${items.map(i => `<div class="fact ${i.cls || ''}">
+            <div class="v">${i.value}</div><div class="l">${i.label}</div>${i.sub ? `<div class="s">${i.sub}</div>` : ''}</div>`).join('')}</div>`;
     },
 
     _rankNarrative(iso, w, t) {
@@ -102,7 +110,7 @@ export const Panel = {
         const active = STATE.product;
         return `<div class="si-section">
             <div class="si-label">Tariffs by technology</div>
-            <div class="gb-legend"><span class="gb-key mfn"></span>MFN <span class="gb-key ahs"></span>Applied (AHS)</div>
+            <div class="gb-legend"><span class="gb-key mfn"></span>MFN <span class="gb-key ahs"></span>applied</div>
             ${rows.map(r => `<div class="gb-row${(active === r.g.id || (active === 'all' && r.g.id === 'all')) ? ' active' : ''}">
                 <div class="gb-name">${r.g.label}</div>
                 <div class="gb-bars"><div class="gb-line">${bar(r.m, 'mfn')}</div><div class="gb-line">${bar(r.a, 'ahs')}</div></div>
@@ -114,10 +122,9 @@ export const Panel = {
         if (!tot) return '';
         return `<div class="si-section">
             <div class="si-label">Trade in ${STATE.year}</div>
-            ${this._stats([
-                { label: 'Imports', value: fmtUSD(tot.imp) },
-                { cls: 'tariff', label: `Est. duties paid (${STATE.duty})`, value: tot.duty != null ? fmtUSD(tot.duty) : '—', sub: tot.duty != null && tot.imp ? `${fmtPct(tot.duty / tot.imp * 100, 2)} of imports` : 'no tariff data' },
-                { label: 'Exports', value: fmtUSD(tot.exp) },
+            ${this._facts([
+                { value: fmtUSD(tot.imp), label: 'imports' },
+                { value: fmtUSD(tot.exp), label: 'exports' },
             ])}
         </div>`;
     },
@@ -137,37 +144,40 @@ export const Panel = {
         return `<div class="si-section">
             <div class="si-label">Imports &amp; exports ${years[0]}–${years[years.length - 1]}</div>
             <div class="si-chart-legend">
-                <div class="si-legend-item"><div class="si-legend-swatch" style="background:#4f4740;height:2px"></div><span>Imports</span></div>
-                <div class="si-legend-item"><div class="si-legend-swatch" style="background:#009edb;height:2px"></div><span>Exports</span></div>
+                <div class="si-legend-item"><div class="si-legend-swatch" style="background:#d58d00;height:2px"></div><span>Imports</span></div>
+                <div class="si-legend-item"><div class="si-legend-swatch" style="background:#8c8279;height:2px"></div><span>Exports</span></div>
                 <span class="si-legend-max">max ${fmtUSD(max)}</span>
             </div>
             <svg viewBox="0 0 ${W} ${H + 14}" width="100%" role="img" aria-label="Imports and exports trend">
                 <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#ded9d5"/>
-                <path d="${line('imp')}" fill="none" stroke="#4f4740" stroke-width="1.8"/>
-                <path d="${line('exp')}" fill="none" stroke="#009edb" stroke-width="1.8"/>
+                <path d="${line('imp')}" fill="none" stroke="#d58d00" stroke-width="1.8"/>
+                <path d="${line('exp')}" fill="none" stroke="#8c8279" stroke-width="1.5"/>
                 ${cur ? `<line x1="${x(cur.y)}" x2="${x(cur.y)}" y1="0" y2="${H}" stroke="#aea29a" stroke-dasharray="2,2"/>
-                <circle cx="${x(cur.y)}" cy="${y(cur.imp)}" r="3" fill="#4f4740"/><circle cx="${x(cur.y)}" cy="${y(cur.exp)}" r="3" fill="#009edb"/>` : ''}
+                <circle cx="${x(cur.y)}" cy="${y(cur.imp)}" r="3" fill="#d58d00"/><circle cx="${x(cur.y)}" cy="${y(cur.exp)}" r="3" fill="#8c8279"/>` : ''}
                 ${years.filter((_, i) => i % 2 === 0).map(yr => `<text x="${x(yr)}" y="${H + 12}" text-anchor="middle" font-size="10" fill="#6e6259">${yr}</text>`).join('')}
             </svg>
         </div>`;
     },
 
+    // Largest suppliers: a list that reads as a bar chart, the share as a pale bar behind the name (tint = flow direction)
     _suppliers(iso, tot) {
         if (!tot || !tot.imp) return '';
         const list = Object.entries(tot.suppliers).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        const max = list.length ? list[0][1] / tot.imp * 100 : 100;
+        const cats = [...new Set(list.map(([p]) => Data.category(p, iso)))];
         return `<div class="si-section">
-            <div class="si-label">Top suppliers ${STATE.year}</div>
+            <div class="si-label">Largest suppliers ${STATE.year}</div>
             <div class="si-partners">
-            ${list.map(([p, v]) => {
+            ${list.map(([p, v], i) => {
                 const cat = Data.category(p, iso);
                 const share = v / tot.imp * 100;
-                return `<div class="si-partner-row" data-iso="${p}" title="Open ${Data.name(p)}">
-                    <span class="sp-name">${Data.name(p)}</span>
-                    <span class="sp-bar-wrap"><span class="sp-bar" style="width:${share.toFixed(1)}%;background:${CONFIG.flowColors[cat]}"></span></span>
-                    <span class="sp-val" title="Estimated duty on imports from ${Data.name(p)}: ${fmtUSD(tot.supplierDuty[p] || 0)}">${share.toFixed(0)}% · ${fmtUSD(v)}</span>
+                return `<div class="si-partner-row row rank" data-iso="${p}" role="button" tabindex="0" style="--c:${CONFIG.flowColors[cat]}" title="${CONFIG.flowLabels[cat]} · est. duty on imports from ${Data.name(p)}: ${fmtUSD(tot.supplierDuty[p] || 0)} · click to open">
+                    <span class="bar"><i style="width:${(share / max * 100).toFixed(1)}%"></i></span>
+                    <span class="rk">${i + 1}</span><span class="nm">${Data.name(p)}</span><span class="vl">${fmtUSD(v)} · ${share.toFixed(0)}%</span>
                 </div>`;
             }).join('')}
             </div>
+            <div class="mk-l">${cats.map(k => `<span style="--c:${CONFIG.flowColors[k]}">${CONFIG.flowLabels[k]}</span>`).join('')}</div>
         </div>`;
     },
 
@@ -188,13 +198,12 @@ export const Panel = {
             <td class="ar">${a[k] != null ? fmtPct(a[k]) : '—'}</td>
             <td class="ar">${imp[k] ? fmtUSD(imp[k]) : '—'}</td>
             <td class="ar">${rates && imp[k] ? fmtUSD(duty[k]) : '—'}</td></tr>`).join('');
-        return `<div class="si-section">
-            <div class="si-label">Detail by HS code</div>
-            <div class="hs-table-wrap"><table class="si-table hs-table">
+        return `<details class="sec"><summary><span class="st">Detail by HS code</span><span class="sh">tariffs, imports and duties, 16 lines</span></summary>
+            <div class="hs-table-wrap"><table class="hs-table">
                 <thead><tr><th>HS 6</th><th class="ar">MFN</th><th class="ar">AHS</th><th class="ar" title="Imports ${STATE.year}">Imports</th><th class="ar" title="Estimated duty paid ${STATE.year}">Duty</th></tr></thead>
                 <tbody>${rows}</tbody>
             </table></div>
-        </div>`;
+        </details>`;
     },
 };
 

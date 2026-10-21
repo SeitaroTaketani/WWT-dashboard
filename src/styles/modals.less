@@ -1,95 +1,6 @@
 @import 'variables.less';
 
-// ── Shared modal backdrop ──────────────────────────────────────
-.modal-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(0,0,0,0.5);
-  backdrop-filter: blur(2px);
-}
-
-// ── Shared modal card ──────────────────────────────────────────
-.modal-card {
-  position: relative;
-  background: #fff;
-  border: 1px solid @ungrey-border;
-  border-radius: @radius-md;
-  box-shadow: @shadow-md;
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100% - 32px);  // relative to map-area, not viewport
-
-  .modal-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 20px;
-    border-bottom: 1px solid @ungrey-bg;
-    background: @unblue-bg;
-    flex-shrink: 0;
-
-    .modal-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: @ungrey-dark;
-    }
-
-    .modal-subtitle {
-      font-size: 10px;
-      color: @ungrey-text;
-      margin-top: 2px;
-    }
-
-    .btn-close {
-      color: @ungrey-text;
-      padding: 4px;
-      border-radius: @radius-lg;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-      transition: background 0.12s, color 0.12s;
-      &:hover { background: @ungrey-bg; color: @ungrey-dark; }
-    }
-  }
-
-  .modal-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px 20px;
-
-    &::-webkit-scrollbar { width: 4px; }
-    &::-webkit-scrollbar-track { background: transparent; }
-    &::-webkit-scrollbar-thumb { background: @ungrey-border; border-radius: 2px; }
-  }
-}
-
-// ── Arc Detail Modal (P2-A) ────────────────────────────────────
-#arc-modal {
-  display: flex;  // hidden class overrides this when closed
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  align-items: center;
-  justify-content: center;
-  animation: modal-fade-in 0.18s ease;
-
-  .modal-card { width: 520px; max-width: 95vw; }
-}
-
-// ── Compare Modal (P2-B) ───────────────────────────────────────
-#compare-modal {
-  display: flex;  // hidden class overrides this when closed
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  align-items: center;
-  justify-content: center;
-  animation: modal-fade-in 0.18s ease;
-
-  .modal-card { width: 680px; max-width: 95vw; }
-}
-
-// ── Methodology Modal ─────────────────────────────────────────
+// ── Methodology: a sheet of paper under the blue band of the header, no rounded card ──
 #methodology-modal {
   display: flex;
   position: fixed;
@@ -98,122 +9,57 @@
   align-items: center;
   justify-content: center;
   animation: modal-fade-in 0.18s ease;
-
-  .modal-backdrop { position: fixed; }
-
-  .methodology-card {
-    width: 640px;
-    max-width: calc(100vw - 32px);
-    max-height: calc(100vh - 48px);
-  }
 }
 
-.method-body {
-  font-size: 12px;
-  line-height: 1.6;
-  color: @ungrey-dark;
-}
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 29, 61, 0.35); }
 
-.method-section {
-  padding-bottom: 16px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid @ungrey-bg;
+.modal-card {
+  position: relative;
+  background: #fff;
+  border: 0;
+  border-top: 5px solid @unblue;
+  border-radius: 0;
+  box-shadow: @shadow-lg;
+  display: flex;
+  flex-direction: column;
+  width: 820px;
+  max-width: calc(100vw - 32px);
+  max-height: 86vh;
 
-  &.method-section-last {
-    border-bottom: none;
-    margin-bottom: 0;
-    padding-bottom: 0;
-  }
-}
-
-.method-section-title {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: @unblue-dark;
-  margin: 0 0 8px;
-}
-
-.method-note {
-  font-size: 11px;
-  color: @ungrey-text;
-  margin: 0 0 8px;
-  line-height: 1.5;
-}
-
-.method-dl {
-  display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: 4px 12px;
-  margin: 0;
-
-  dt {
-    font-size: 11px;
-    font-weight: 600;
-    color: @ungrey-dark;
+  .modal-header {
     display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px 10px 26px;
+    flex-shrink: 0;
+    .modal-title { font: 800 22px/1.2 @font-family; letter-spacing: -0.015em; color: #000; }
+    .modal-subtitle { font-size: 12.5px; color: @ungrey-text; margin-top: 3px; }
   }
 
-  dd {
-    font-size: 11px;
-    color: @ungrey-text;
-    margin: 0;
-    padding: 3px 0;
-  }
+  .modal-body { flex: 1; overflow-y: auto; padding: 4px 26px 22px; }
 }
 
-.method-flow-dot {
-  display: inline-block;
-  width: 10px;
-  height: 3px;
-  border-radius: 2px;
-  flex-shrink: 0;
+.method-body { font-size: 12.5px; line-height: 1.5; color: @ungrey-dark; }
+.method-section { padding: 12px 0 4px; border-top: 1px solid @ungrey-border;
+  &:first-child { border-top: 0; padding-top: 4px; } }
+.method-section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: @unblue-dark; margin: 0 0 6px; }
+.method-note { font-size: 12.5px; color: #3b3531; margin: 0 0 8px; line-height: 1.5; }
+.method-dl {
+  display: grid; grid-template-columns: 210px 1fr; gap: 4px 14px; margin: 0 0 8px;
+  dt { font-size: 12.5px; font-weight: 600; color: @ungrey-dark; display: flex; align-items: baseline; gap: 6px; }
+  dd { font-size: 12.5px; color: #3b3531; margin: 0; }
 }
+.method-flow-dot { display: inline-block; width: 12px; height: 3px; border-radius: 2px; flex-shrink: 0; transform: translateY(-3px); }
+.method-body code { font-size: 11.5px; background: @ungrey-bg; border-radius: 2px; padding: 1px 4px; color: @ungrey-dark; }
+.method-cite { font-size: 12.5px; color: @ungrey-dark; margin: 0 0 4px; }
 
-.method-body code {
-  font-family: @font-mono;
-  font-size: 10px;
-  background: @ungrey-bg;
-  border-radius: 3px;
-  padding: 1px 4px;
-  color: @ungrey-dark;
-}
-
-.method-cite {
-  font-size: 11px;
-  color: @ungrey-text;
-  background: @ungrey-bg;
-  border-left: 3px solid @unblue;
-  padding: 8px 12px;
-  margin: 0;
-  border-radius: 0 @radius-sm @radius-sm 0;
-}
-
-// ── Footer methodology link ────────────────────────────────────
-.footer-method-link {
-  margin-top: 4px;
-}
-
-.footer-link-btn {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: inherit;
-  font-family: inherit;
-  color: @unblue-dark;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  transition: color 0.15s;
-
-  &:hover { color: @unblue; }
+@media (max-width: (@bp-md - 1px)) {
+  .modal-card { max-width: 100vw; max-height: 92vh; align-self: flex-end; width: 100%; }
+  .method-dl { grid-template-columns: 1fr; dd { margin-bottom: 6px; } }
 }
 
 @keyframes modal-fade-in {
-  from { opacity: 0; transform: scale(0.97); }
-  to   { opacity: 1; transform: scale(1); }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }

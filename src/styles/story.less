@@ -1,0 +1,186 @@
+@import 'variables.less';
+
+// ── The story (src/story.js) ─────────────────────────────────────────────────
+// The map fills the screen; the words sit on a white veil that fades into the map on the left (no cards, no frames).
+// Only the map and the words: the explorer's chrome is hidden while the story is open.
+@st-col: ~"min(470px, 36vw)";
+@st-left: 56px;
+
+#story { display: none; }
+
+body.story {
+  #main-header, #kpi-bar, #timeline, #tabbar, #map-footer, #analysis-panel, #insight-panel,
+  .map-top, .map-bl, .zoomctl, #view-hint, #tooltip, #mobile-filter-panel { display: none !important; }
+  #mapwrap { left: 0 !important; }
+  .map-area { background: #fff; }
+
+  // Labels: one kind per chapter
+  &[data-chapter="claim"], &[data-chapter="need"], &[data-chapter="trade"] { .lbl-wall { display: none; } }
+  &[data-chapter="claim"], &[data-chapter="need"], &[data-chapter="walls"], &[data-chapter="lead"] { .lbl-node { display: none; } }
+  .lbl-guide { display: none; }
+
+  #story { display: block; }
+}
+
+#story {
+  position: fixed; inset: 0; z-index: 80;
+  font-family: @font-family; color: @ungrey-dark;
+  pointer-events: none;
+  > * { pointer-events: auto; }
+  > .st-veil, > .st-progress, > .st-disclaimer { pointer-events: none; }
+}
+
+// White on the left, gone by the middle of the screen; a wider veil under the opening claim
+.st-veil {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(255,255,255,0.97) 0, rgba(255,255,255,0.95) calc(@st-left + @st-col), rgba(255,255,255,0) calc(@st-left + @st-col + 240px));
+  transition: background 0.6s ease;
+}
+body[data-chapter="claim"] .st-veil, body[data-chapter="end"] .st-veil {
+  background: linear-gradient(90deg, rgba(255,255,255,0.98) 0, rgba(255,255,255,0.95) calc(@st-left + ~"min(640px, 50vw)"), rgba(255,255,255,0) calc(@st-left + ~"min(640px, 50vw)" + 260px));
+}
+
+// Top: the blue band of UNCTAD, the organisation, the way out
+.st-top {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 3;
+  display: flex; align-items: center; gap: 18px;
+  padding: 12px 28px 10px @st-left;
+  border-top: 5px solid @unblue;
+  background: linear-gradient(rgba(255,255,255,0.96), rgba(255,255,255,0.85));
+  img { width: 32px; height: 32px; flex-shrink: 0; margin-left: -4px; }
+  .st-org { font-size: 13px; font-weight: 600; color: @ungrey-dark; white-space: nowrap; margin-left: -8px; }
+  .st-sp { flex: 1; }
+  .btn-line { color: @ungrey-dark; &:hover { color: @unblue-text; } }
+  .st-top-go { color: @unblue-dark; font-weight: 700; }
+}
+.st-progress { position: absolute; left: 0; right: 0; top: 57px; height: 2px; z-index: 4;
+  i { display: block; height: 100%; width: calc(var(--st-p, 0) * 100%); background: @unblue; } }
+
+// Chapter rail (right edge): short bars, the one that is on is long and blue
+.st-bars {
+  position: absolute; right: 22px; top: 50%; transform: translateY(-50%); z-index: 3;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+  button { width: 30px; height: 14px; border: 0; padding: 0; cursor: pointer; background: linear-gradient(@ungrey-border, @ungrey-border) no-repeat 100% 50% / 14px 3px; transition: background-size 0.25s, background-image 0.25s;
+    &:hover { background-image: linear-gradient(@ungrey, @ungrey); }
+    &.on { background-image: linear-gradient(@unblue, @unblue); background-size: 28px 3px; }
+    &:focus-visible { outline: 2px solid @unblue; outline-offset: 2px; } }
+}
+
+.st-disclaimer { position: absolute; right: 64px; bottom: 10px; z-index: 2; margin: 0; max-width: 520px; text-align: right;
+  font-size: 10px; line-height: 1.4; color: @ungrey-text; text-shadow: 0 0 4px #fff, 0 0 2px #fff; }
+
+// The scrolling words
+.st-scroll {
+  position: absolute; inset: 0; z-index: 1; overflow-y: auto; overflow-x: hidden;
+  scroll-snap-type: y proximity; scrollbar-width: none; outline: none;
+  &::-webkit-scrollbar { display: none; }
+}
+.st-step {
+  min-height: 100vh; display: flex; align-items: center; padding: 96px 0 56px @st-left;
+  scroll-snap-align: start;
+}
+.st-text {
+  width: @st-col;
+  opacity: 0.18; transform: translateY(18px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.st-step.on .st-text { opacity: 1; transform: none; }
+.st-hero .st-text, .st-end .st-text { width: ~"min(640px, 50vw)"; }
+
+.st-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: @unblue-dark; margin: 0 0 14px; }
+.st-text h1 { font: 800 46px/1.06 @font-family; letter-spacing: -0.025em; color: #000; margin: 0 0 18px; }
+.st-text h2 { font: 800 31px/1.14 @font-family; letter-spacing: -0.02em; color: #000; margin: 0 0 14px; }
+.st-text p { font-size: 16px; line-height: 1.55; color: #3b3531; margin: 0 0 14px; }
+.st-lead { font-size: 17.5px !important; max-width: 34em; }
+.st-text b { color: #000; }
+.st-count { font-size: 12px !important; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: @ungrey-text !important; margin: 0 0 12px !important;
+  b { color: @unblue-dark; } }
+.st-foot { font-size: 13px !important; color: @ungrey-text !important; }
+.st-text .c-hi { color: @ink-hi; }
+.st-text .c-lo { color: @ink-lo; }
+.st-text .c-duty { color: @ink-duty; }
+.st-n { font-variant-numeric: tabular-nums; }
+
+// Three figures under the claim: large numerals, their words under them, set apart by space alone
+.st-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 28px; margin: 26px 0 30px; padding-top: 18px; border-top: 1px solid @ungrey-border;
+  b { display: block; font-size: 31px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: #000; white-space: nowrap; }
+  > div > span { display: block; font-size: 12.5px; line-height: 1.35; color: @ungrey-text; margin-top: 5px; } }
+
+.st-cta { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 8px; }
+.st-down { border: 0; background: none; padding: 0; cursor: pointer; font: 700 15px/1.2 @font-family; color: @unblue-dark;
+  span { display: inline-block; margin-left: 6px; animation: st-nudge 1.8s ease-in-out infinite; }
+  &:hover { color: @unblue-text; } }
+@keyframes st-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+// The way in: one solid pill, as on UNCTAD's report pages
+.st-btn { border: 0; background: @unblue-text; color: #fff; border-radius: 99px; padding: 13px 24px; font: 700 15px/1 @font-family; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 10px; transition: background 0.15s;
+  span { display: inline-block; transition: transform 0.2s; }
+  &:hover { background: @unblue-dark; span { transform: translateX(4px); } }
+  &:focus-visible { outline: 2px solid @unblue; outline-offset: 3px; } }
+.st-src { font-size: 11.5px !important; line-height: 1.45 !important; color: @ungrey-text !important; margin-top: 26px !important; max-width: 46em;
+  strong { color: @ungrey-dark; } }
+
+// Small keys under the words
+.st-key { display: flex; align-items: center; gap: 10px; font-size: 12.5px; line-height: 1.4; color: @ungrey-text; margin-top: 4px;
+  svg, .st-ramp, .st-dot { flex-shrink: 0; } }
+.st-ramp { display: inline-flex; i { display: block; width: 18px; height: 10px; } }
+.st-dot { width: 12px; height: 12px; border-radius: 50%; background: #e55a76; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.3px #4f4740; margin: 0 2px; }
+
+// Charts in the words. Their bars grow when the chapter comes in.
+.st-chart { margin: 6px 0 12px; }
+.st-wait { font-size: 12.5px !important; color: @ungrey-text !important; }
+#st-spark svg { display: block; width: 100%; max-width: 400px; height: auto; overflow: visible;
+  .sp-area { fill: @trade-fill; } .sp-line { fill: none; stroke: @trade-line; stroke-width: 2; }
+  circle { fill: #fff; stroke: @ungrey-dark; stroke-width: 1.6; }
+  .sp-v { font-size: 12px; font-weight: 700; fill: @ungrey-dark; } .sp-z { font-size: 14px; font-weight: 800; }
+  .sp-y { font-size: 11px; fill: @ungrey-text; } }
+
+.st-stairs .sb-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; height: 150px; max-width: 400px; }
+.sb { display: flex; flex-direction: column; align-items: stretch; height: 100%; justify-content: flex-end; }
+.sb-v { font-size: 15px; font-weight: 800; text-align: center; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.sb-bar { flex: 1; display: flex; align-items: flex-end; border-bottom: 1px solid @ungrey-dark;
+  i { display: block; width: 100%; transform: scaleY(0); transform-origin: bottom; transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); } }
+.sb-l { font-size: 11.5px; color: @ungrey-text; text-align: center; margin-top: 5px; min-height: 1.3em; line-height: 1.25; }
+.st-step.on .sb-bar i { transform: scaleY(1); }
+.st-step.on .sb:nth-child(2) .sb-bar i { transition-delay: 0.12s; }
+.st-step.on .sb:nth-child(3) .sb-bar i { transition-delay: 0.24s; }
+.st-step.on .sb:nth-child(4) .sb-bar i { transition-delay: 0.36s; }
+
+.st-ladder .ld, .st-shares .sh { display: grid; grid-template-columns: minmax(0, 1fr) 140px 64px; gap: 10px; align-items: center; padding: 5px 0; max-width: 440px; }
+.ld-l, .sh-l { font-size: 13.5px; color: @ungrey-text; }
+.ld.on .ld-l { color: #000; font-weight: 700; }
+.ld-b, .sh-b { height: 10px; display: flex; align-items: center;
+  i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); } }
+.ld-v, .sh-v { font-size: 15px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; color: #000; }
+.st-step.on .ld-b i, .st-step.on .sh-b i { transform: scaleX(1); }
+.st-shares .sh { grid-template-columns: 88px minmax(0, 1fr); grid-template-areas: "v b" "v l"; gap: 2px 14px; padding: 6px 0; }
+.sh-v { grid-area: v; text-align: left; font-size: 24px; }
+.sh-b { grid-area: b; height: 12px; background: @rule-soft; }
+.sh-l { grid-area: l; font-size: 12.5px; }
+.sh.imp .sh-b i { background: @trade-line; }
+.sh.duty .sh-b i { background: @ink-duty; }
+.sh.duty .sh-v { color: @ink-duty; }
+
+// ── Phone: the map above, the words on a white sheet below ──
+@media (max-width: (@bp-md - 1px)) {
+  .st-veil { background: linear-gradient(rgba(255,255,255,0) 40%, rgba(255,255,255,0.9) 55%) !important; }
+  .st-top { padding: 8px 12px 7px; border-top-width: 3px; gap: 12px;
+    img { width: 26px; height: 26px; margin-left: 0; } .st-org { display: none; } [data-st-method] { display: none; } }
+  .st-progress { top: 44px; }
+  .st-bars { display: none; }
+  .st-disclaimer { left: 12px; right: 12px; bottom: auto; top: 50px; text-align: left; max-width: none; }
+  .st-step { min-height: 100svh; align-items: flex-end; padding: 0; }
+  .st-text, .st-hero .st-text, .st-end .st-text { width: 100%; background: #fff; padding: 18px 18px 26px; box-shadow: 0 -10px 30px rgba(0, 29, 61, 0.1); }
+  // the claim: the map shows in the top third, the words start under it
+  .st-hero, .st-end { align-items: flex-start; .st-text { margin-top: 34svh; min-height: 66svh; } }
+  .st-text h1 { font-size: 30px; }
+  .st-text h2 { font-size: 22px; }
+  .st-text p { font-size: 15px; }
+  .st-nums { grid-template-columns: 1fr; gap: 12px; b { font-size: 26px; } }
+  .st-ladder .ld { grid-template-columns: minmax(0, 1fr) 90px 60px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-text, .st-veil, .sb-bar i, .ld-b i, .sh-b i { transition: none !important; }
+  .st-down span { animation: none; }
+}

@@ -16,6 +16,8 @@ import { DeepLink } from './deepLink.js';
 import { METHODOLOGY_HTML } from './methodology.js';
 import { Scatter } from './scatter.js';
 import { downloadMapPNG } from './snapshot.js';
+import { Timeline } from './timeline.js';
+import { Story } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtShortUSD = (v) => v >= 1e6 ? `$${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${+(v / 1e3).toFixed(0)}K` : `$${Math.round(v)}`;
@@ -27,6 +29,7 @@ const App = {
             $('webgl-error').classList.remove('hidden');
             return;
         }
+        const firstVisit = !location.hash;      // read before the first update writes the view into the hash
         DeepLink.applyPreLoad(DeepLink.read());
         try {
             await Data.loadAll();
@@ -58,9 +61,15 @@ const App = {
         Scatter.init({
             onHover: (iso) => this.hoverCountry(iso),
             onSelect: (iso) => this.focusCountry(iso),
+            onToggle: () => this._syncTabs(),
         });
-        // Docked by default on wide screens; the map re-fits through its ResizeObserver
-        if (window.innerWidth >= 1400) Scatter.toggle(true);
+        Timeline.init({ onYear: (y) => this.setYear(y) });
+        Story.init({
+            onExplore: () => this.exploreFromStory(),
+            onMethodology: () => $('methodology-modal').classList.remove('hidden'),
+        });
+        // Docked by default on desktop screens; the map re-fits through its ResizeObserver
+        if (window.innerWidth >= 1024) Scatter.toggle(true);
 
         const link = DeepLink.read();
         if (STATE.view === '2d') {
@@ -71,8 +80,12 @@ const App = {
         await this.update({ animate: false });
         if (link.region && link.region !== 'Global') this._flyToRegion(link.region, false);
         if (link.focus && STATE.countries[link.focus]) this.focusCountry(link.focus);
+        // First visit: the story. A link with a view in its hash goes straight to the explorer.
+        if (firstVisit) Story.open();
         $('loader').classList.add('hidden');
         window.__wwtReady = true;
+        // The time line needs every year's totals: fetched once, after the first view is up
+        Data.loadTrend().then(() => Timeline.render()).catch(err => console.warn('trend.json:', err));
     },
 
     _webglOK() {
@@ -90,7 +103,7 @@ const App = {
         }
         const { hs, desc, groups } = STATE.products;
         const short = (s) => s.length > 58 ? s.slice(0, 56) + '…' : s;
-        let html = `<option value="all">All 16 WWT-related goods</option>`;
+        let html = `<option value="all">All 16 water treatment goods</option>`;
         html += `<optgroup label="Technology groups">${groups.map(g => `<option value="${g.id}">${g.label}</option>`).join('')}</optgroup>`;
         for (const g of groups) {
             html += `<optgroup label="${g.label} · HS codes">${g.codes.map(c => `<option value="${c}">${c} – ${short(desc[hs.indexOf(c)])}</option>`).join('')}</optgroup>`;
@@ -104,6 +117,7 @@ const App = {
         for (const id of ['product-select', 'm-product-select']) $(id).value = STATE.product;
         document.querySelectorAll('.duty-btn').forEach(b => b.classList.toggle('active', b.dataset.duty === STATE.duty));
         document.querySelectorAll('.region-btn').forEach(b => b.classList.toggle('active', b.dataset.region === STATE.region));
+        $('region-select').value = STATE.region;
         document.querySelectorAll('.threshold-btn').forEach(b => b.classList.toggle('active', String(b.dataset.threshold) === String(STATE.thresholdMode)));
         document.querySelectorAll('.need-btn').forEach(b => b.classList.toggle('active', b.dataset.need === STATE.importerNeed));
         document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === STATE.view));
@@ -115,7 +129,6 @@ const App = {
         document.body.classList.toggle('flows-arcs', STATE.flowView !== 'importers');
         document.querySelectorAll('.tb-pop-all').forEach(el => { el.inert = STATE.flowView !== 'all'; });
         $('need-high').checked = STATE.importerNeed === 'high';
-        $('display-summary').textContent = `${STATE.flowMetric === 'duty' ? 'Duties' : 'Trade'} · ${STATE.arcColor === 'rate' ? 'duty rate' : 'N/S'}`;
         // Threshold buttons are defined in trade-value terms and scaled for duties
         document.querySelectorAll('.threshold-btn').forEach(b => {
             if (b.dataset.threshold === 'auto') return;
@@ -137,7 +150,7 @@ const App = {
     },
 
     _bindControls() {
-        const onYear = async (e) => { this.stopAnimation(); STATE.year = +e.target.value; await this.update({ walls: false }); };
+        const onYear = (e) => this.setYear(+e.target.value);
         $('year-select').addEventListener('change', onYear);
         $('m-year-select').addEventListener('change', onYear);
 
@@ -148,12 +161,8 @@ const App = {
         document.querySelectorAll('.duty-btn').forEach(b => b.addEventListener('click', () => {
             STATE.duty = b.dataset.duty; this.update();   // duties on flows depend on the tariff measure
         }));
-        document.querySelectorAll('.region-btn').forEach(b => b.addEventListener('click', () => {
-            STATE.region = b.dataset.region;
-            Map3D.drawGround();
-            this._flyToRegion(STATE.region, true);
-            this.update({ walls: false });
-        }));
+        document.querySelectorAll('.region-btn').forEach(b => b.addEventListener('click', () => this.setRegion(b.dataset.region)));
+        $('region-select').addEventListener('change', (e) => this.setRegion(e.target.value));
         document.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => this.setView(b.dataset.view)));
         document.querySelectorAll('.metric-btn').forEach(b => b.addEventListener('click', () => {
             STATE.flowMetric = b.dataset.metric;
@@ -212,7 +221,24 @@ const App = {
             $('view-flat').textContent = flat ? '3D' : 'Top';
         });
 
-        // CSV export menu
+        // Legend: collapses to its title (remembered per viewer)
+        const lg = $('legend-panel'), lgBtn = $('legend-toggle'), LG_KEY = 'wwt.legendMin';
+        const setLegend = (min) => {
+            lg.classList.toggle('min', min);
+            lgBtn.setAttribute('aria-expanded', String(!min));
+            lgBtn.title = min ? 'Show the legend' : 'Hide the legend';
+            lgBtn.firstElementChild.innerHTML = min ? '+' : '&minus;';
+            try { localStorage.setItem(LG_KEY, min ? '1' : '0'); } catch { /* storage unavailable */ }
+        };
+        // Phones start with the legend folded to its title (the map needs the room); a viewer's own choice wins
+        let lgPref = null;
+        try { lgPref = localStorage.getItem(LG_KEY); } catch { /* storage unavailable */ }
+        if (lgPref === '1' || (lgPref == null && this._phone())) { setLegend(true); try { localStorage.removeItem(LG_KEY); } catch { /* storage unavailable */ } }
+        lgBtn.addEventListener('click', (e) => { e.stopPropagation(); setLegend(!lg.classList.contains('min')); });
+        lg.addEventListener('click', () => { if (lg.classList.contains('min')) setLegend(false); });
+        $('view-png').addEventListener('click', () => downloadMapPNG());
+
+        // Export menu (CSV, PNG, link)
         const menu = $('export-menu'), btn = $('export-btn');
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -224,9 +250,12 @@ const App = {
             if (!menu.contains(e.target) && e.target !== btn) { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }
         });
         document.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
+            const kind = b.dataset.export;
+            if (kind === 'link') { this._copyLink(); return; }     // the menu stays open to say it worked
             menu.classList.add('hidden');
-            if (b.dataset.export === 'flows') Csv.flows();
-            else if (b.dataset.export === 'png') downloadMapPNG();
+            btn.setAttribute('aria-expanded', 'false');
+            if (kind === 'flows') Csv.flows();
+            else if (kind === 'png') downloadMapPNG();
             else Csv.countries();
         }));
         $('panel-export-btn').addEventListener('click', () => STATE.focusedIso && Csv.country(STATE.focusedIso));
@@ -234,29 +263,51 @@ const App = {
         // Methodology
         const mm = $('methodology-modal');
         $('methodology-btn').addEventListener('click', () => mm.classList.remove('hidden'));
+        $('footer-method').addEventListener('click', () => mm.classList.remove('hidden'));
+        $('story-btn').addEventListener('click', () => { this.stopAnimation(); Story.open(); });
         $('methodology-modal-close').addEventListener('click', () => mm.classList.add('hidden'));
         $('methodology-modal-backdrop').addEventListener('click', () => mm.classList.add('hidden'));
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
+            const modal = !mm.classList.contains('hidden');
             mm.classList.add('hidden');
             setDisplay(false);
-            if (STATE.focusedIso) this.focusCountry(null);
+            if (!modal && !Story.isOpen() && STATE.focusedIso) this.focusCountry(null);
         });
 
         // Animation
         $('anim-btn').addEventListener('click', () => (this._anim ? this.stopAnimation() : this.startAnimation()));
 
-        // Mobile sheets
+        // Phone: filter sheet and the tab bar (Map · Need vs tariff · Filters)
         const sheet = $('mobile-filter-panel'), sb = $('mobile-filter-backdrop');
-        const openSheet = (open) => { sheet.classList.toggle('open', open); sb.classList.toggle('hidden', !open); };
-        $('mobile-filter-btn').addEventListener('click', () => openSheet(true));
+        const openSheet = (open) => { sheet.classList.toggle('open', open); sb.classList.toggle('hidden', !open); this._syncTabs(); };
         $('mobile-filter-close').addEventListener('click', () => openSheet(false));
         sb.addEventListener('click', () => openSheet(false));
-        const legend = $('legend-panel'), lb = $('mobile-legend-backdrop');
-        const openLegend = (open) => { legend.classList.toggle('mobile-open', open); lb.classList.toggle('hidden', !open); };
-        $('mobile-legend-btn').addEventListener('click', () => openLegend(true));
-        $('mobile-legend-close').addEventListener('click', () => openLegend(false));
-        lb.addEventListener('click', () => openLegend(false));
+        document.querySelectorAll('#tabbar [data-tab]').forEach(b => b.addEventListener('click', () => {
+            const tab = b.dataset.tab;
+            openSheet(tab === 'filters');
+            Scatter.toggle(tab === 'chart');
+            if (tab === 'map' && STATE.focusedIso) this.focusCountry(null);
+            this._syncTabs();
+        }));
+        $('m-methodology-btn').addEventListener('click', () => { openSheet(false); mm.classList.remove('hidden'); });
+        $('m-link-btn').addEventListener('click', async () => {
+            DeepLink.write();
+            const b = $('m-link-btn');
+            try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed: use the address bar'; }
+            setTimeout(() => { b.textContent = 'Copy link to this view'; }, 2200);
+        });
+    },
+
+    _phone() { return window.matchMedia('(max-width: 767px)').matches; },
+
+    // The tab of the phone's tab bar that is on: whatever covers the map, else the map
+    _syncTabs() {
+        const tab = $('mobile-filter-panel').classList.contains('open') ? 'filters' : Scatter.isOpen() ? 'chart' : 'map';
+        document.querySelectorAll('#tabbar [data-tab]').forEach(b => {
+            b.classList.toggle('on', b.dataset.tab === tab);
+            b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+        });
     },
 
     _setupPicker(prefix, selector) {
@@ -293,6 +344,33 @@ const App = {
         $(`${prefix}-clear-all`).addEventListener('click', () => selector.clearAll());
     },
 
+    async setYear(year) {
+        this.stopAnimation();
+        if (year === STATE.year) return;
+        STATE.year = year;
+        await this.update({ walls: false });
+    },
+
+    setRegion(region) {
+        STATE.region = region;
+        Map3D.drawGround();
+        this._flyToRegion(STATE.region, true);
+        this.update({ walls: false });
+    },
+
+    async _copyLink() {
+        const title = $('export-link-title');
+        DeepLink.write();
+        try {
+            await navigator.clipboard.writeText(location.href);
+            title.textContent = 'Link copied';
+        } catch {
+            title.textContent = 'Copy failed: use the address bar';
+        }
+        clearTimeout(this._linkTimer);
+        this._linkTimer = setTimeout(() => { title.textContent = 'Copy link'; }, 2200);
+    },
+
     setView(view, animate = true) {
         STATE.view = view;
         document.body.classList.toggle('view-2d', view === '2d');
@@ -307,7 +385,7 @@ const App = {
     },
 
     _scopeLabel() {
-        const parts = [STATE.region === 'Global' ? 'Global' : STATE.region];
+        const parts = [STATE.region === 'Global' ? 'World' : STATE.region];
         if (STATE.importerNeed === 'high') parts.push('high-need importers');
         if (STATE.selectedExporters.size) parts.push(`${STATE.selectedExporters.size} exp.`);
         if (STATE.selectedImporters.size) parts.push(`${STATE.selectedImporters.size} imp.`);
@@ -336,10 +414,23 @@ const App = {
         this.renderLegend();
         this.renderKPIs();
         Scatter.render();
-        $('mb-year').textContent = STATE.year;
-        $('mb-meta').innerHTML = `${Data.productLabel()}<br>${this._keySentence()}`;
+        Timeline.render();
         if (STATE.focusedIso) Panel.render(STATE.focusedIso);
+        if (!Story.isOpen()) DeepLink.write();     // the story keeps the address bare, so a reload comes back to it
+    },
+
+    // From the story into the explorer: the state the reader had (or the reference view), the map framed as usual
+    async exploreFromStory() {
+        const view = Story.close();
+        STATE.view = view;
+        document.body.classList.toggle('view-2d', view === '2d');
+        Map3D.setMode(view, false);
+        await this.update({ animate: true });
+        if (STATE.region !== 'Global') this._flyToRegion(STATE.region, true);
+        else Map3D.resetView(true);
+        if (STATE.focusedIso) this.focusCountry(STATE.focusedIso);
         DeepLink.write();
+        $('story-btn').focus({ preventScroll: true });
     },
 
     _topTariffIsos() {
@@ -359,159 +450,122 @@ const App = {
         return [...new Set([...payers, ...sources])].filter(iso => !walls.has(iso));
     },
 
-    // ── Legend ─────────────────────────────────────────────────────────
+    // ── Legend (laid on the map, bottom left) ──────────────────────────
+    // One block per mark: what it is, then its key. The words repeat the map's colours with small chips.
     renderLegend() {
         const flows = STATE.filteredFlows;
-        const cats = ['north-south', 'south-north', 'south-south', 'north-north'];
-        const short = { 'north-south': 'N→S', 'south-north': 'S→N', 'south-south': 'S→S', 'north-north': 'N→N' };
-        const flowItems = cats.map(c => {
-            const f = flows.filter(d => d.flowCategory === c);
-            const active = STATE.flowFilters.has(c);
-            return `<div class="legend-flow-item" style="opacity:${active ? 1 : 0.3}">
-                <span class="legend-flow-dot" style="background:${CONFIG.flowColors[c]}"></span>
-                <span class="legend-flow-label">${short[c]}</span>
-                <span class="legend-flow-stat">${f.length} · ${f.length ? fmtUSD(d3.sum(f, d => Data.mv(d))) : '—'}</span>
-            </div>`;
-        }).join('');
+        const is2d = STATE.view === '2d';
+        const t = CONFIG.tariff, ts = TARIFF_SCALE;
+        const sizeWord = STATE.flowMetric === 'duty' ? 'duties paid' : 'trade value';
+        const dutyName = STATE.duty === 'MFN' ? 'MFN' : 'applied';
+        const lbl = (txt, title = '') => `<span class="lg-scale-lbl"${title ? ` title="${title}"` : ''}>${txt}</span>`;
 
         const needStops = CONFIG.need.domain.slice(0, -1).map((v, i) => {
             const mid = (v + CONFIG.need.domain[i + 1]) / 2;
             return `<span class="lg-swatch" style="background:${Map3D.needColor(mid)}" title="${v}–${CONFIG.need.domain[i + 1]}%"></span>`;
         }).join('');
-        const t = CONFIG.tariff;
-        const ts = TARIFF_SCALE;
+        const need = `<div class="legend-section" title="Share of the population not using safely managed drinking-water services (WHO/UNICEF JMP 2024, SDG 6.1.1): an improved source located on premises, available when needed and free from faecal and priority chemical contamination. People with a basic or limited service, unimproved sources or surface water are counted as without.">
+                <div class="lg-h">Population without safely managed drinking water</div>
+                <div class="lg-row">${lbl('0%')}<span class="lg-ramp">${needStops}</span>${lbl('100%')}<span class="lg-swatch lg-nodata" title="No data"></span>${lbl('no data')}</div>
+            </div>`;
+
         const wallGrad = `linear-gradient(90deg, ${t.colors.map((c, i) => `${c} ${ts.domain[i] / t.cap * 100}%`).join(', ')})`;
-        const isManual = STATE.thresholdMode !== 'auto';
+        const tariffRow = `${lbl('0%')}<span class="lg-tariff-wrap"><span class="lg-wall" style="background:${wallGrad}"></span><span class="lg-arcmid-tick" style="left:${ts.mid / t.cap * 100}%"></span></span>${lbl(`${t.cap}%+`)}
+                ${lbl(`median ${fmtPct(ts.median)}`, `The tick marks the median economy (${fmtPct(ts.median, 2)}) for the selected goods and tariff measure, over all economies with data. Blue = below the median, red = above.`)}`;
+        const circleSize = `<span class="lg-grp"><span class="legend-node lg-circle-key"></span>${lbl(`size = ${sizeWord}`, `Circle size = ${STATE.flowMetric === 'duty' ? 'estimated duties paid by the importer' : 'imports'}`)}</span>`;
+        const arcKey = STATE.arcColor === 'rate' ? this._arcRateLegendHTML() : this._flowLegendHTML(flows);
+        const arcWhen = { importers: 'on hover', top: `top ${flows.length}`, region: `${flows.length} to regions`, all: `${flows.length} shown` }[STATE.arcView];
+        const arcWidth = `<span class="lg-grp"><svg class="lg-taper" width="34" height="10" aria-hidden="true"><path d="M1 5 H17" stroke="${CONFIG.arcRate.colors[0]}" stroke-width="2.5"/><path d="M17 5 H33" stroke="${CONFIG.arcRate.colors[3]}" stroke-width="5.5"/></svg>
+                ${lbl('width = trade', `Each arc runs from supplier to importer. First half: goods at export price, i.e. at 0% duty (the 0% colour, width = trade value). At the midpoint the importer's duty is added: the arc turns to the duty-rate colour and widens by the rate (×${VIEW3D.arcStepExaggeration} for visibility).`)}</span>`;
+        const threshold = STATE.arcView === 'all'
+            ? `<span class="legend-threshold-badge${STATE.thresholdMode !== 'auto' ? ' manual' : ''}">${STATE.thresholdMode !== 'auto' ? 'manual' : 'auto'} ≥ ${fmtUSD(STATE.effectiveThreshold)}</span>` : '';
+        const tariffTitle = `Colour: the importer's simple-average ${STATE.duty} tariff on the selected goods, capped at ${t.cap}%: blue below, red above the median economy.`;
 
-        const is2d = STATE.view === '2d';
-        const sizeWord = STATE.flowMetric === 'duty' ? 'duties paid' : 'trade value';
-        const dutyName = STATE.duty === 'MFN' ? 'MFN' : 'applied';
-        const needLegend = `
-            <div class="legend-section" title="Share of the population not using safely managed drinking-water services (WHO/UNICEF JMP 2024, SDG 6.1.1): an improved source located on premises, available when needed and free from faecal and priority chemical contamination. People with a basic or limited service, unimproved sources or surface water are counted as without.">
-                <span class="legend-section-label">${this._chip(CONFIG.need.colors[4])}Without safely managed water</span>
-                <span class="lg-scale-lbl">0%</span>${needStops}<span class="lg-scale-lbl">100%</span>
-                <span class="lg-swatch lg-nodata" title="No data"></span><span class="lg-scale-lbl">no data</span>
-            </div>`;
-        const tariffRamp = `<span class="lg-scale-lbl">0%</span><span class="lg-tariff-wrap"><span class="lg-wall" style="background:${wallGrad}"></span><span class="lg-arcmid-tick" style="left:${ts.mid / t.cap * 100}%"></span></span><span class="lg-scale-lbl">${t.cap}%+</span>
-                <span class="lg-scale-lbl" title="The tick marks the median economy (${fmtPct(ts.median, 2)}) for the selected goods and tariff measure, over all economies with data. Blue = below the median, red = above.">median ${fmtPct(ts.median)}</span>`;
-        const arcKey = STATE.arcColor === 'rate' ? this._arcRateLegendHTML(flows) : `<div class="legend-flows">${flowItems}</div>`;
-        const circleKey = `<span class="legend-node lg-circle-key" title="Circle size = ${STATE.flowMetric === 'duty' ? 'duties paid by the importer' : 'imports'}"></span>
-                <span class="lg-scale-lbl">size = ${sizeWord.split(' ')[0]}</span>`;
+        const sections = is2d ? [
+            need,
+            `<div class="legend-section" title="Circles at each importer. ${tariffTitle} The same scale as the walls in the 3D view. Size: ${sizeWord}.">
+                <div class="lg-h">${this._chip(t.colors[0])}${this._chip(t.colors[2])}Circles: colour = tariff (${dutyName})</div>
+                <div class="lg-row">${tariffRow}${circleSize}</div>
+            </div>`,
+            STATE.arcView === 'importers'
+                ? `<div class="legend-section lg-hint">Point at an economy to see its suppliers</div>`
+                : `<div class="legend-section">
+                <div class="lg-h">Arcs <span class="lg-when">${arcWhen}</span>${threshold}</div>
+                <div class="lg-row">${arcKey}${arcWidth}</div>
+            </div>`,
+        ] : [
+            need,
+            `<div class="legend-section" title="Wall height: simple-average ${STATE.duty} tariff on the selected goods, capped at ${t.cap}%. ${tariffTitle}">
+                <div class="lg-h">${this._chip(t.colors[0])}${this._chip(t.colors[2])}Walls: height and colour = tariff (${dutyName})</div>
+                <div class="lg-row">${tariffRow}</div>
+            </div>`,
+            `<div class="legend-section" title="Circles at each importer and arcs from supplier to importer. Size: ${sizeWord}. Colour: effective duty rate (duties ÷ trade value).">
+                <div class="lg-h">${this._chip(CONFIG.arcRate.colors[2])}Circles and arcs <span class="lg-when">arcs ${arcWhen}</span>${threshold}</div>
+                <div class="lg-row">${arcKey}${circleSize}</div>
+                <div class="lg-row">${arcWidth}</div>
+            </div>`,
+        ];
+        $('legend-content').innerHTML = sections.join('');
 
-        const groundAndTariff = is2d ? needLegend : `${needLegend}
-            <span class="legend-bar-divider"></span>
-            <div class="legend-section" title="Wall height: simple-average ${STATE.duty} tariff on the selected goods, capped at ${t.cap}%. Wall colour: blue below, red above the median economy.">
-                <span class="legend-section-label">${this._chip(t.colors[0])}${this._chip(t.colors[2])}Wall = tariff (${dutyName})</span>
-                ${tariffRamp}
-            </div>`;
-        const circles = is2d ? `
-            <div class="legend-section" title="Circles at each importer. Size: ${sizeWord}. Colour: the importer's simple-average ${STATE.duty} tariff on the selected goods (the same red scale as the walls in the 3D view), capped at ${t.cap}%.">
-                <span class="legend-section-label">${this._chip(t.colors[0])}${this._chip(t.colors[2])}Circles</span>
-                ${circleKey}
-                <span class="lg-scale-lbl">colour = tariff (${dutyName})</span>${tariffRamp}
-            </div>` : `
-            <div class="legend-section" title="Circles at each importer and arcs from supplier to importer. Size: ${sizeWord}. Colour: effective duty rate (duties ÷ trade value).">
-                <span class="legend-section-label">${this._chip(CONFIG.arcRate.colors[2])}Circles</span>
-                ${circleKey}
-                ${arcKey}
-            </div>`;
-        $('legend-content').innerHTML = `${groundAndTariff}
-            <span class="legend-bar-divider"></span>
-            ${circles}
-            <span class="legend-bar-divider"></span>
-            <div class="legend-section">
-                <span class="legend-section-label">Arcs</span>
-                <span class="lg-scale-lbl">${{
-                    importers: 'on hover',
-                    top: `top ${flows.length}`,
-                    region: `${flows.length} to regions`,
-                    all: '',
-                }[STATE.arcView]}</span>
-                ${STATE.arcView === 'all' ? `<span class="legend-threshold-badge${isManual ? ' manual' : ''}">${isManual ? 'MANUAL' : 'AUTO'}</span>
-                <span class="legend-threshold-val">${fmtUSD(STATE.effectiveThreshold)}</span>
-                <span class="legend-arc-count">${flows.length} arcs</span>` : ''}
-                ${is2d ? arcKey : ''}
-                <svg class="lg-taper" width="40" height="10" aria-hidden="true"><path d="M1 5 H20" stroke="${CONFIG.arcRate.colors[0]}" stroke-width="2.5"/><path d="M20 5 H39" stroke="${CONFIG.arcRate.colors[3]}" stroke-width="5.5"/></svg>
-                <span class="lg-scale-lbl" title="Each arc runs from supplier to importer. First half: goods at export price, i.e. at 0% duty (the 0% colour, width = trade value). At the midpoint the importer's duty is added: the arc turns to the duty-rate colour and widens by the rate (×${VIEW3D.arcStepExaggeration} for visibility).">width = trade</span>
-            </div>`;
-
-        // Importer view: the circles show everything in scope
         const shown = flows.length ? d3.sum(flows, d => Data.mv(d)) : STATE.totalScope;
         $('stat-value').textContent = fmtUSD(shown);
         $('stat-bilateral').textContent = fmtUSD(STATE.totalScope);
         $('stat-coverage').textContent = STATE.totalScope ? `${(shown / STATE.totalScope * 100).toFixed(1)}%` : '';
     },
 
-    // Arc colour key for the effective duty rate + width note
-    _arcRateLegendHTML(flows) {
+    // Arc colour key for the effective duty rate
+    _arcRateLegendHTML() {
         const r = CONFIG.arcRate, dom = Map3D.arcDomain, mid = Map3D.arcMid;
         const max = dom[dom.length - 1];
         const grad = `linear-gradient(90deg, ${r.colors.map((c, i) => `${c} ${dom[i] / max * 100}%`).join(', ')})`;
-        return `<span class="lg-scale-lbl" title="Colour: effective duty rate = estimated duties ÷ trade value">0%</span>
+        return `<span class="lg-scale-lbl" title="Colour: effective duty rate = estimated duties ÷ trade value">rate 0%</span>
             <span class="lg-arcrate-wrap"><span class="lg-arcrate" style="background:${grad}"></span><span class="lg-arcmid-tick" style="left:${mid / max * 100}%"></span></span><span class="lg-scale-lbl">${+max.toFixed(1)}%+</span>
-            <span class="lg-scale-lbl" title="The tick marks the world average effective duty rate on the selected goods (trade-weighted, all corridors with tariff data): UN yellow. Paler = below average, orange to brown = above.">avg ${fmtPct(mid, 2)}</span>
-`;
+            <span class="lg-scale-lbl" title="The tick marks the world average effective duty rate on the selected goods (trade-weighted, all corridors with tariff data): UN yellow. Paler = below average, orange to brown = above.">avg ${fmtPct(mid, 2)}</span>`;
+    },
+
+    // Arc colour key for North/South: one entry per direction (count and value in the title)
+    _flowLegendHTML(flows) {
+        const short = { 'north-south': 'N→S', 'south-north': 'S→N', 'south-south': 'S→S', 'north-north': 'N→N' };
+        return `<div class="legend-flows">${Object.keys(short).map(c => {
+            const f = flows.filter(d => d.flowCategory === c);
+            return `<span class="legend-flow-item${STATE.flowFilters.has(c) ? '' : ' off'}" title="${CONFIG.flowLabels[c]}: ${f.length} arcs${f.length ? ', ' + fmtUSD(d3.sum(f, d => Data.mv(d))) : ''}">
+                <span class="legend-flow-dot" style="background:${CONFIG.flowColors[c]}"></span><span class="legend-flow-label">${short[c]}</span></span>`;
+        }).join('')}</div>`;
     },
 
     // Small coloured square used as a colour key next to a word
     _chip(color) { return `<i class="lg-chip" style="background:${color}"></i>`; },
 
-    // One sentence that says what each colour on the map means (chips repeat the map colours)
-    _keySentence() {
-        const duty = STATE.flowMetric === 'duty' ? 'duties paid' : 'imports';
-        const need = `${this._chip(CONFIG.need.colors[4])}Ground = population without safely managed drinking water`;
-        const tariff = `import tariff (${STATE.duty === 'MFN' ? 'MFN' : 'applied'}, latest year)`;
-        if (STATE.view === '2d') {
-            return `${need} · ${this._chip(CONFIG.tariff.colors[0])}${this._chip(CONFIG.tariff.colors[2])}Circle colour = ${tariff}: blue below, red above the median (${fmtPct(TARIFF_SCALE.median)}) · circle size = ${duty}`;
-        }
-        return `${need} · ${this._chip(CONFIG.tariff.colors[0])}${this._chip(CONFIG.tariff.colors[2])}Walls = ${tariff} (blue below, red above the median ${fmtPct(TARIFF_SCALE.median)}) · ${this._chip(CONFIG.arcRate.colors[2])}Circles = ${duty}`;
-    },
-
-
     // ── KPIs ───────────────────────────────────────────────────────────
     renderKPIs() {
-        $('kpi-scope').textContent = STATE.focusedIso && !STATE.selectedExporters.size && !STATE.selectedImporters.size
+        const picked = STATE.selectedExporters.size || STATE.selectedImporters.size;
+        $('kpi-scope').textContent = STATE.focusedIso && !picked
             ? `${Data.name(STATE.focusedIso)} (all partners)`
-            : STATE.region === 'Global' && !STATE.selectedExporters.size && !STATE.selectedImporters.size && STATE.importerNeed === 'all'
-                ? 'Global' : this._scopeLabel().replace(` · ${STATE.year}`, '');
-        $('kpi-total-label').textContent = STATE.filteredFlows.length
-            ? `${STATE.flowMetric === 'duty' ? 'Duties' : 'Trade'} on arcs (${STATE.filteredFlows.length})`
-            : `Importers paying duty (${Object.values(STATE.importerStats || {}).filter(s => s.duty > 0).length})`;
-        $('kpi-total').textContent = STATE.filteredFlows.length ? fmtUSD(d3.sum(STATE.filteredFlows, d => Data.mv(d))) : fmtUSD(STATE.scopeDuty || 0);
-        $('kpi-flows').textContent = STATE.filteredFlows.length;
+            : STATE.region === 'Global' && !picked && STATE.importerNeed === 'all'
+                ? 'World' : this._scopeLabel().replace(` · ${STATE.year}`, '');
+        $('kpi-year').textContent = STATE.year;
         $('kpi-duty').textContent = fmtUSD(STATE.scopeDuty || 0);
-        // Importer view: the arcs figure would repeat the duties figure, so it is hidden and the importer count joins the duties label
-        const noArcs = !STATE.filteredFlows.length;
         const nPayers = Object.values(STATE.importerStats || {}).filter(s => s.duty > 0).length;
-        $('kpi-duty-label').textContent = noArcs ? `Est. duties paid · ${nPayers} importers` : 'Est. duties paid';
-        $('kpi-total-item').style.display = $('kpi-total-div').style.display = noArcs ? 'none' : '';
-        $('kpi-duty-high').textContent = fmtUSD(Data.dutyHighNeed());
-        // Same definition as the arc-colour midpoint: corridors whose importer has tariff data
-        $('kpi-duty-rate').textContent = STATE.scopeValueKnown ? fmtPct(STATE.scopeDuty / STATE.scopeValueKnown * 100, 2) : '—';
+        $('kpi-duty-label').textContent = `duties paid · ${nPayers} importer${nPayers === 1 ? '' : 's'}`;
+        const high = Data.dutyHighNeed();
+        $('kpi-duty-high').textContent = fmtUSD(high);
+        $('kpi-duty-high-label').textContent = STATE.scopeDuty ? `${Math.round(high / STATE.scopeDuty * 100)}% of it by the highest-need economies` : 'by the highest-need economies';
 
         const q = Data.needTariffQuartiles();
+        const hi = $('kpi-need-high'), lo = $('kpi-need-low'), gapEl = $('kpi-need-gap');
         if (q) {
-            $('kpi-need-high').textContent = fmtPct(q.highMedian);
-            $('kpi-need-low').textContent = fmtPct(q.lowMedian);
-            const gapEl = $('kpi-need-gap');
+            hi.textContent = fmtPct(q.highMedian);
+            lo.textContent = fmtPct(q.lowMedian);
+            // tariff colours: red above the median economy, blue below (the map's scale)
+            hi.className = q.highMedian >= TARIFF_SCALE.median ? 'c-hi' : 'c-lo';
+            lo.className = q.lowMedian >= TARIFF_SCALE.median ? 'c-hi' : 'c-lo';
             if (q.lowMedian > 0.05 && q.highMedian >= q.lowMedian) gapEl.textContent = `${(q.highMedian / q.lowMedian).toFixed(1)}×`;
             else if (q.highMedian < q.lowMedian) gapEl.textContent = 'reversed';   // e.g. the Americas: honest, not hidden
             else gapEl.textContent = q.highMedian > 0.05 ? 'higher' : '—';
             gapEl.title = `Highest-need quarter median ${fmtPct(q.highMedian)} vs lowest-need quarter ${fmtPct(q.lowMedian)} (${q.n} economies)`;
         } else {
-            ['kpi-need-high', 'kpi-need-low', 'kpi-need-gap'].forEach(id => { $(id).textContent = '—'; });
+            [hi, lo, gapEl].forEach(el => { el.textContent = '—'; });
         }
-
-        const exp = {}, imp = {};
-        for (const d of STATE.scopeFlows || []) {
-            exp[d.exporter] = (exp[d.exporter] || 0) + d.value;
-            imp[d.importer] = (imp[d.importer] || 0) + Data.mv(d);
-        }
-        const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
-        const te = top(exp), ti = top(imp);
-        $('kpi-top-exp').textContent = te ? Data.name(te[0]) : '—';
-        $('kpi-top-imp').textContent = ti ? Data.name(ti[0]) : '—';
-        $('kpi-top-imp-label').textContent = STATE.flowMetric === 'duty' ? '#1 Duty payer' : '#1 Importer';
     },
 
     // ── Tooltip ────────────────────────────────────────────────────────
@@ -638,8 +692,7 @@ const App = {
 
     // ── Animation over years (tariffs are a single snapshot) ───────────
     async startAnimation() {
-        $('anim-btn').innerHTML = '&#9632; Stop';
-        $('anim-btn').classList.add('playing');
+        this._setPlayButton(true);
         await Data.prefetchAll();
         const years = CONFIG.years;
         let i = STATE.year >= years[years.length - 1] ? 0 : Math.max(0, years.indexOf(STATE.year) + 1);
@@ -656,8 +709,16 @@ const App = {
     stopAnimation() {
         clearTimeout(this._anim);
         this._anim = null;
-        $('anim-btn').innerHTML = '&#9654; Animate';
-        $('anim-btn').classList.remove('playing');
+        this._setPlayButton(false);
+    },
+
+    _setPlayButton(playing) {
+        const b = $('anim-btn');
+        b.innerHTML = playing ? '&#9632;' : '&#9654;';
+        b.classList.toggle('playing', playing);
+        const label = playing ? 'Stop playing the years' : `Play the years ${CONFIG.years[0]}–${CONFIG.years[CONFIG.years.length - 1]}`;
+        b.setAttribute('aria-label', label);
+        b.title = label;
     },
 };
 
@@ -669,5 +730,5 @@ window.addEventListener('hashchange', () => location.reload());
 
 window.App = App;
 window.Map3D = Map3D;   // exposed for QA scripts
-window.__Data = Data; window.__STATE = STATE; window.__Scatter = Scatter;
+window.__Data = Data; window.__STATE = STATE; window.__Scatter = Scatter; window.__Timeline = Timeline; window.__Story = Story;
 App.init();

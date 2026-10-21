@@ -1,231 +1,5 @@
 @import 'variables.less';
 
-// ── Page-level overrides carried over from the SHC index.html inline block ──
-#main-header { border-bottom: none !important; }
-#kpi-bar { border-top: none !important; box-shadow: none !important; }
-body { border-bottom: 4px solid @unblue !important; }
-#kpi-bar, #legend-panel { background-color: @unblue-bg !important; }
-
-@wall-red:   #eb1f48;
-@wall-dark:  #ab1d37;
-@need-purple:#733d96;      // UN purple (dark text tone) for need figures
-
-#anim-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 14px; font-size: 13px; font-weight: 600; font-family: @font-family;
-  border: 1px solid @unblue-dark; border-radius: @radius-sm;
-  background: @unblue-dark; color: #fff; cursor: pointer; white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
-  &:hover { background: @unblue-darker; }
-  &.playing { background: #fff; color: @unblue-dark; }
-}
-
-// ── CSV export menu ──
-#export-wrapper { position: relative; }
-#export-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 8px; font-size: 13px; font-weight: 600; font-family: @font-family;
-  border: 0; border-radius: @radius-sm;
-  background: transparent; color: @unblue-dark; cursor: pointer; white-space: nowrap;
-  transition: background 0.15s;
-  &:hover, &[aria-expanded="true"] { background: rgba(0,73,144,0.08); }
-}
-#export-menu {
-  position: absolute; top: calc(100% + 6px); right: 0; width: 260px; background: #fff;
-  border: 1px solid @ungrey-border; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,29,61,0.18);
-  z-index: 70; padding: 6px; font-family: @font-family;
-}
-.export-menu-hdr {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-  font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: @ungrey; padding: 4px 8px 6px;
-}
-.export-scope { font-size: 10px; font-weight: 700; letter-spacing: 0; text-transform: none; color: @unblue-text; text-align: right; }
-.export-opt {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; cursor: pointer;
-  padding: 8px; border: none; border-radius: 6px; background: transparent; transition: background 0.12s;
-  &:hover { background: @unblue-bg; }
-}
-.export-opt-title { font-size: 12px; font-weight: 700; color: @unblue-dark; }
-.export-opt-sub { font-size: 10px; color: @ungrey-text; }
-.export-menu-foot { font-size: 9px; color: @ungrey; font-style: italic; padding: 6px 8px 2px; margin-top: 2px; border-top: 1px solid @ungrey-bg; line-height: 1.3; }
-.focus-export-btn {
-  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; margin-right: 8px;
-  padding: 4px 9px; font-size: 11px; font-weight: 700; font-family: @font-family;
-  border: 1px solid @unblue; border-radius: 6px; background: #fff; color: @unblue-text; cursor: pointer; white-space: nowrap;
-  &:hover { background: @unblue; color: #fff; }
-}
-
-// ── KPI: the core message ──
-.kpi-value-need { color: @wall-red !important; }
-.kpi-value-gap { color: @wall-dark !important; }
-
-// ── Legend additions ──
-.lg-swatch { display: inline-block; width: 16px; height: 10px; border-radius: 1px; flex-shrink: 0; }
-.lg-nodata { margin-left: 6px; border: 1px solid #d6cfc9;
-  background: repeating-linear-gradient(135deg, #f7f5f3 0 2px, #b8aea7 2px 3.2px); }
-.lg-wall { display: inline-block; width: 56px; height: 10px; border-radius: 1px; flex-shrink: 0; border-bottom: 2px solid @wall-dark; }
-.lg-scale-lbl { font-size: 11px; color: @ungrey-text; white-space: nowrap; margin: 0 3px; }
-#legend-content .legend-section { gap: 2px; }
-
-// ── 3D map ──
-.map3d-canvas { position: absolute; inset: 0; display: block; }
-.map3d-labels { position: absolute !important; inset: 0; touch-action: none; }
-.map3d-label {
-  font-family: @font-family; font-size: 11px; font-weight: 600; color: @ungrey-dark;
-  white-space: nowrap; pointer-events: none; user-select: none;
-  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff;
-}
-.lbl-node { transform: translate(8px, -2px); }
-.lbl-wall {
-  background: rgba(255,255,255,0.92); border: 1px solid rgba(171,29,55,0.35); border-radius: 3px;
-  padding: 1px 5px; font-size: 10.5px; text-shadow: none; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-  b { color: @wall-dark; font-weight: 700; margin-left: 2px; }
-  .lw-name { font-weight: 600; }
-}
-.lbl-guide { font-size: 9.5px; color: @unblue-dark; font-weight: 700; }
-.lbl-ruler {
-  font-family: @font-family; font-size: 9.5px; color: @ungrey-text; white-space: nowrap; pointer-events: none;
-  transform: translateX(50%); text-shadow: 0 0 3px #fff, 0 0 3px #fff;
-}
-.lbl-ruler-title { font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 8.5px; color: @wall-dark; }
-
-#view-controls {
-  position: absolute; left: 12px; bottom: 14px; z-index: 20;
-  display: flex; flex-direction: column; gap: 4px;
-  button {
-    width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
-    background: #fff; border: 1px solid @ungrey-border; border-radius: @radius-md;
-    color: @unblue-dark; font-size: 16px; font-weight: 700; font-family: @font-family; cursor: pointer;
-    box-shadow: @shadow-sm; transition: background 0.12s;
-    &:hover { background: @unblue-bg; }
-    &:focus-visible { outline: 2px solid @unblue; outline-offset: 1px; }
-  }
-  #view-flat { font-size: 11px; }
-}
-#view-hint {
-  position: absolute; left: 52px; bottom: 16px; z-index: 19;
-  font-size: 10px; color: @ungrey-text; background: rgba(255,255,255,0.8); padding: 2px 6px; border-radius: 3px;
-  pointer-events: none;
-  @media (max-width: (@bp-md - 1px)) { display: none; }
-}
-#webgl-error {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px;
-  background: @unblue-bg-alt; color: @ungrey-dark; font-size: 14px; text-align: center; z-index: 60;
-}
-
-// ── Tooltip content ──
-#tooltip {
-  .tt-title { font-weight: 700; font-size: 13.5px; color: @unblue-dark; margin-bottom: 2px; }
-  .tt-sub { font-size: 10.5px; color: @ungrey-text; margin-bottom: 8px; display: flex; align-items: center; gap: 5px; }
-  .tt-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-  .tt-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 2px 0; border-top: 1px solid @ungrey-bg;
-    span { color: @ungrey-text; }
-    b { font-family: @font-mono; color: @ungrey-dark; }
-  }
-  .tt-need { color: @need-purple !important; }
-  .tt-tariff { color: @wall-dark !important; }
-  .tt-foot { margin-top: 7px; font-size: 10px; color: @ungrey; font-style: italic; }
-}
-
-// ── Country panel (right): flat. Figures and hairlines instead of tinted cards; emphasis by weight and a dot ──
-#insight-panel {
-  #panel-body { padding: 14px 16px 24px; overflow-y: auto; flex: 1; }
-  #panel-country-name { font-size: 18px; }
-  #panel-country-meta { font-size: 12px; margin-top: 3px; }
-}
-.si-badge { padding: 0; border: 0; border-radius: 0; background: none; font-size: inherit; font-weight: 600; color: @ungrey-dark; }
-
-.ps-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; border-top: 1px solid @ungrey-border; border-bottom: 1px solid @ungrey-border; }
-.ps-stat {
-  padding: 10px 8px 10px 12px; min-width: 0;
-  &:first-child { padding-left: 0; }
-  & + .ps-stat { border-left: 1px solid @ungrey-border; }
-  .ps-label { font-size: 11px; line-height: 1.3; color: @ungrey-text; min-height: 2.6em; }
-  .ps-value { margin: 2px 0; font-size: 20px; font-weight: 700; line-height: 1.2; color: @ungrey-dark; font-variant-numeric: tabular-nums; }
-  .ps-sub { font-size: 11px; line-height: 1.35; color: @ungrey-text; }
-  &.need .ps-value { color: @need-purple; }
-  &.tariff .ps-value { color: @wall-dark; }
-}
-
-.si-narrative-box { padding: 0; border: 0; border-radius: 0; background: none; margin-bottom: 16px; font-size: 13px; line-height: 1.55; color: @ungrey-dark; b { font-weight: 700; } }
-.si-flag {
-  display: flex; align-items: center; gap: 7px; margin-bottom: 4px; font-size: 13px; font-weight: 700; color: @ungrey-dark;
-  &::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: @wall-red; }
-  &.si-flag-soft::before { background: @need-purple; }
-}
-.si-section { margin-bottom: 16px; }
-.si-label { margin-bottom: 8px; font-size: 13px; font-weight: 700; color: @ungrey-dark; text-transform: none; letter-spacing: 0; }
-.si-loading { font-size: 12px; color: @ungrey-text; }
-.si-legend-max { margin-left: auto; font-size: 11px; color: @ungrey-text; }
-.si-chart-legend { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
-.si-legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: @ungrey-text; }
-.si-legend-swatch { width: 14px; }
-.si-foot { padding-top: 10px; border-top: 1px solid @ungrey-bg; font-size: 11px; line-height: 1.45; color: @ungrey-text; }
-
-// Tariffs by technology: MFN (red) and applied (pink) bars per technology group
-.gb-legend { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 11.5px; color: @ungrey-text; }
-.gb-key { display: inline-block; width: 12px; height: 6px; border-radius: 1px;
-  &.mfn { background: @wall-red; } &.ahs { background: #f47a94; opacity: 0.55; margin-left: 6px; } }
-.gb-row {
-  display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid #efece9;
-  &.active .gb-name { font-weight: 700; }
-  .gb-name { font-size: 12.5px; color: @ungrey-dark; line-height: 1.2; }
-  .gb-bars { display: flex; flex-direction: column; gap: 2px; }
-  .gb-line { display: flex; align-items: center; gap: 5px; height: 12px; }
-  .gb-bar { height: 7px; border-radius: 1px; min-width: 1px; &.mfn { background: @wall-red; } &.ahs { background: #f47a94; opacity: 0.55; } }
-  .gb-val { font-size: 11px; font-family: @font-mono; color: @ungrey-text; }
-  .gb-na { font-size: 11px; color: @ungrey; }
-}
-
-// Top suppliers
-.si-partners { display: flex; flex-direction: column; gap: 2px; }
-.si-partner-row {
-  display: grid !important; grid-template-columns: 112px 1fr auto; gap: 8px; align-items: center; cursor: pointer; padding: 3px 4px; border-radius: 3px;
-  &:hover { background: #f8f6f4; }
-  .sp-name { font-size: 12.5px; color: @ungrey-dark; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sp-bar-wrap { height: 6px; background: @ungrey-bg; border-radius: 1px; overflow: hidden; }
-  .sp-bar { display: block; height: 100%; }
-  .sp-val { font-size: 11.5px; font-family: @font-mono; color: @ungrey-text; white-space: nowrap; }
-}
-
-// Detail by HS code
-.hs-table-wrap { max-height: 260px; overflow: auto; border-top: 1px solid @ungrey-border; }
-.hs-table {
-  width: 100%; border-collapse: collapse; font-size: 11.5px;
-  th { position: sticky; top: 0; background: #fff; font-size: 11px; font-weight: 600; color: @ungrey-text; padding: 5px 4px; text-align: left; border-bottom: 1px solid @ungrey-border; }
-  td { padding: 4px; border-top: 1px solid #efece9; vertical-align: top; }
-  .ar { text-align: right; white-space: nowrap; font-family: @font-mono; }
-  .hs-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: @ungrey-text; font-size: 10.5px; line-height: 1.25; max-width: 118px; }   // full text in the cell tooltip
-  .muted-row { opacity: 0.45; }
-}
-
-// Mobile: filter sheet open state (SHC mobile.less uses .open)
-@media (max-width: (@bp-md - 1px)) {
-  #view-controls { bottom: 70px; }
-}
-
-.kpi-value-imp { color: #4f4740 !important; }
-#legend-content { min-width: 0; flex-wrap: wrap; }   // wraps to a second row on narrow screens instead of clipping
-
-#wall-scale {
-  position: absolute; left: 12px; bottom: 176px; z-index: 19; pointer-events: none;
-  background: rgba(255,255,255,0.88); border: 1px solid @ungrey-border; border-radius: @radius-md; padding: 5px 6px 2px;
-  .ws-title { font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #9b1830; }
-  svg text { font-size: 9.5px; fill: @ungrey-text; font-family: @font-family; }
-  @media (max-width: (@bp-md - 1px)) { bottom: 230px; }
-}
-
-// Mobile header: keep the title compact so the map gets the height
-@media (max-width: (@bp-md - 1px)) {
-  #main-header .header-title { padding: 8px 0 6px; }
-  #main-header .header-title img.header-logo { width: 28px; height: 28px; margin-top: 2px; }
-  #main-header .header-title .header-text h3 { font-size: 16px; }
-  #main-header .header-title .header-text h4 { font-size: 12px; line-height: 1.35; }
-  #main-header .header-sources { display: none; }
-  // the KPI strip scrolls sideways: fade its right edge so that is visible
-  #kpi-bar .kpi-inner { padding-right: 28px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
-}
-
 // ── Need vs tariff analysis panel (docked left) ──
 // Panel width: 348 px on laptops, wider on large screens (the chart scales with it), or the user's dragged width (--ap-w).
 :root { --ap-w: clamp(348px, 24vw, 480px); }
@@ -234,24 +8,18 @@ body { border-bottom: 4px solid @unblue !important; }
   background: #fff; border-right: 1px solid @ungrey-border;
   display: none; flex-direction: column;
   &.open { display: flex; }
-  #analysis-close {
-    position: absolute; top: 8px; right: 10px; z-index: 2; padding: 4px; line-height: 0;
-    border: 0; border-radius: @radius-sm; background: transparent; color: @ungrey-text; cursor: pointer;
-    &:hover { background: @ungrey-bg; color: @ungrey-dark; }
-  }
+  #analysis-close { position: absolute; top: 6px; right: 8px; z-index: 2; }
   .ap-body { flex: 1; overflow-y: auto; padding: 10px 16px 18px; }
+  .dock-head { display: flex; align-items: baseline; gap: 8px; min-height: 20px; padding-right: 26px; margin-bottom: 6px; }
+  .dock-sub { font-size: 11.5px; color: @ungrey-text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ap-note { font-size: 11.5px; color: @ungrey-text; line-height: 1.5; margin: 6px 0 0; b { color: @ungrey-dark; } }
   .ap-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 2px; }
   .ap-label { font-size: 13px; font-weight: 700; color: @ungrey-dark; }
-  @media (max-width: (@bp-md - 1px)) { width: 100%; top: auto; height: 62%; border-right: none; border-top: 1px solid @ungrey-border; box-shadow: 0 -4px 20px rgba(0,0,0,0.12); }
+  @media (max-width: (@bp-md - 1px)) { width: 100%; top: auto; height: 66%; border-right: none; border-top: 1px solid @ungrey-border; box-shadow: 0 -6px 24px rgba(0, 29, 61, 0.12); }
 }
-// Map and its overlays make room for the docked panel (desktop)
+// The map and its overlays make room for the docked panel (desktop)
 @media (min-width: @bp-md) {
-  body.analysis-open #map-container { left: var(--ap-w); width: auto; right: 0; }
-  body.analysis-open #view-controls, body.analysis-open #wall-scale { left: calc(var(--ap-w) + 12px); }
-  body.analysis-open #view-hint { left: calc(var(--ap-w) + 52px); }
-  body.analysis-open #map-badge { left: calc(var(--ap-w) + 14px); }
-  body.analysis-open #scatter-toggle { display: none; }
+  body.analysis-open #mapwrap { left: var(--ap-w); }
 }
 // Drag handle on the panel's right edge (desktop only)
 #ap-resizer {
@@ -262,22 +30,10 @@ body { border-bottom: 4px solid @unblue !important; }
   @media (max-width: (@bp-md - 1px)) { display: none; }
 }
 body.ap-resizing { user-select: none; cursor: col-resize; }
-#scatter-toggle {
-  position: absolute; left: 14px; top: 52px; z-index: 21;
-  display: flex; align-items: center; gap: 6px; padding: 6px 12px;
-  background: #fff; border: 1px solid @unblue; border-radius: 999px; color: @unblue-text;
-  font-family: @font-family; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: @shadow-sm;
-  &:hover { background: @unblue; color: #fff; }
-  @media (max-width: (@bp-md - 1px)) {
-    top: auto; left: auto; right: 12px; bottom: 64px;
-    padding: 8px 12px; border-color: @ungrey-border; border-radius: @radius-xl; box-shadow: @shadow-md; color: @ungrey-dark; font-size: 11px;
-    &:hover { background: #fff; color: @ungrey-dark; }
-  }
-}
 // Headline: the finding in one sentence, then the numbers behind it
 .ap-insight {
-  margin: 4px 22px 6px 0;
-  .ap-lead { margin: 0 0 4px; font-size: 18px; line-height: 1.24; font-weight: 600; letter-spacing: -0.01em; color: @ungrey-dark; b { color: @wall-dark; font-weight: 700; } }
+  margin: 0 0 6px;
+  .ap-lead { margin: 0 0 4px; font-size: 18px; line-height: 1.24; font-weight: 700; letter-spacing: -0.012em; color: @ungrey-dark; b { color: @ink-hi; font-weight: 800; } }
   .ap-lead-sub { margin: 0; font-size: 12px; line-height: 1.45; color: @ungrey-text; b { color: @ungrey-dark; font-weight: 600; } }
 }
 
@@ -300,14 +56,15 @@ body.ap-resizing { user-select: none; cursor: col-resize; }
     &.out { pointer-events: none; }
     &:focus-visible { stroke: @unblue-dark; stroke-width: 2; } }
   .sc-labels text { font-size: 11px; font-weight: 700; fill: @ungrey-dark; font-family: @font-family; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
-  .sc-over { font-size: 8px; fill: @wall-dark; }
+  .sc-over { font-size: 8px; fill: @ink-hi; }
 }
 .sc-wrap { position: relative; }
 .sc-tip {
   position: absolute; z-index: 5; pointer-events: none; max-width: 230px;
-  background: #fff; border: 1px solid @ungrey-border; border-radius: @radius-sm; box-shadow: 0 3px 12px rgba(0,0,0,0.16);
-  padding: 6px 9px; font-size: 11.5px; color: @ungrey-text; line-height: 1.4;
+  background: #fff; border: 0; border-radius: @radius-ui; box-shadow: @pop;
+  padding: 7px 10px; font-size: 11.5px; color: @ungrey-text; line-height: 1.4;
   b { color: @ungrey-dark; }
+  > b:first-child { color: @unblue-dark; font-size: 12.5px; }
   span, em { display: block; }
   em { font-style: normal; font-weight: 700; color: @ungrey-dark; margin-top: 2px; }
 }
@@ -318,18 +75,20 @@ body.ap-resizing { user-select: none; cursor: col-resize; }
 .sc-key-item { display: inline-flex; align-items: center; gap: 5px; }
 .sc-key-dot { fill: #d9cfc9; stroke: @ungrey-text; stroke-width: 0.8; }
 .sc-chip { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+// "How to read": words that open, a small chevron turns (no icon in a circle)
 .ap-how {
   margin-left: auto; font-size: 11.5px; color: @ungrey-text;
   summary {
-    cursor: pointer; color: @unblue-dark; font-weight: 600; list-style: none; display: inline-flex; align-items: center; gap: 5px;
+    cursor: pointer; color: @unblue-dark; font-weight: 600; list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 0;
     &::-webkit-details-marker { display: none; }
-    &::before { content: 'i'; display: inline-block; width: 14px; height: 14px; border: 1.2px solid @unblue-dark; border-radius: 50%; font-size: 10px; line-height: 11px; text-align: center; font-weight: 700; }
+    &::before { content: ''; width: 5px; height: 5px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
+    &:hover { color: @unblue-text; }
   }
-  &[open] { flex-basis: 100%; margin-left: 0; }
+  &[open] { flex-basis: 100%; margin-left: 0; summary::before { transform: rotate(45deg); } }
 }
 
 // Two switches: one map filter, one chart label option
-.ap-opts { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 7px 0; margin: 4px 0 12px; border-top: 1px solid @ungrey-border; border-bottom: 1px solid @ungrey-border; }
+.ap-opts { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 7px 0; margin: 4px 0 14px; border-top: 1px solid @ungrey-border; border-bottom: 1px solid @ungrey-border; }
 .ap-opt {
   display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: @ungrey-dark; cursor: pointer; user-select: none;
   input { margin: 0; accent-color: @unblue-dark; cursor: pointer; }
@@ -341,80 +100,24 @@ body.ap-resizing { user-select: none; cursor: col-resize; }
 // Landed-cost ladder: the bar is the tariff added to $100, the figure is the landed cost
 .ap-sub2 { font-size: 11.5px; line-height: 1.4; color: @ungrey-text; margin: 0 0 6px; }
 .ld-row { display: grid !important; grid-template-columns: minmax(0, 1fr) 110px 54px; gap: 8px; align-items: center; padding: 4px 4px; }
+// A row is a door to the economy: pointed at, its name turns blue; the focused one is navy and bold. No rule under each name.
 .hh-row {
-  width: 100%; border: 0; border-bottom: 1px solid #efece9; border-radius: 0; background: transparent; text-align: left; font-family: @font-family; cursor: pointer;
-  &:hover, &.hover { background: #f8f6f4; }
-  &.focus .hh-name { font-weight: 700; &::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: @wall-red; } }
+  width: 100%; border: 0; border-radius: 0; background: transparent; text-align: left; font-family: @font-family; cursor: pointer;
+  &:hover, &.hover { .hh-name { color: @unblue-text; } .ld-cost { color: @ungrey-dark; } }
+  &.focus { .hh-name { color: @unblue-dark; font-weight: 700; } .ld-cost { font-weight: 700; } }
+  &:focus-visible { outline: 2px solid @unblue; outline-offset: -2px; }
 }
-.hh-name { font-size: 12.5px; font-weight: 500; color: @ungrey-dark; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hh-name { font-size: 12.5px; font-weight: 500; color: @ungrey-dark; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.15s; }
 .ld-bar { display: flex; height: 8px; align-items: center; }
 .ld-duty { height: 8px; background: #d0234f; border-radius: 1px; min-width: 1px; }
 .ld-cost { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: @ungrey-dark; text-align: right; white-space: nowrap; }
 #hh-list { display: flex; flex-direction: column; }
 .hh-empty { font-size: 12px; color: @ungrey-text; padding: 8px 4px; }
-#hh-refs { border-bottom: 1px solid @ungrey-border; margin-bottom: 2px; padding-bottom: 2px;
-  .ld-row { border-bottom: 1px solid #efece9; &:last-child { border-bottom: 0; } }
+#hh-refs { border-bottom: 1px solid @ungrey-border; margin-bottom: 4px; padding-bottom: 4px;
   .hh-name { color: @ungrey-text; }
   .ref-low .ld-duty { background: #5aa9dd; } }
-.ap-more { margin-top: 6px; padding: 0; border: 0; background: none; font-family: @font-family; font-size: 12px; font-weight: 600; color: @unblue-dark; cursor: pointer; &:hover { text-decoration: underline; } }
-
-#map-badge {
-  position: absolute; left: 14px; top: 10px; z-index: 18; pointer-events: none;
-  display: flex; align-items: center; gap: 10px;
-  #mb-year { font-size: 30px; font-weight: 700; color: @unblue-dark; line-height: 1; letter-spacing: -0.02em;
-    text-shadow: 0 0 6px @unblue-bg-alt, 0 0 3px @unblue-bg-alt; }
-  #mb-meta { font-size: 10px; color: @ungrey-text; line-height: 1.35; text-shadow: 0 0 4px #fff, 0 0 2px #fff; }
-  // Mobile: the blank band above the (landscape) map carries the colour key that the desktop legend bar gives
-  @media (max-width: (@bp-md - 1px)) {
-    right: 12px; align-items: flex-start; gap: 8px;
-    #mb-year { font-size: 24px; }
-    #mb-meta { font-size: 11px; line-height: 1.45; color: @ungrey-dark; max-width: 290px; text-shadow: 0 0 4px #fff, 0 0 3px #fff, 0 0 2px #fff; }
-    // with a sheet open the map is panned under this band: keep only the year
-    body.panel-open &, body.analysis-open & { #mb-meta { display: none; } }
-  }
-}
-
-// ── Duty burden KPIs ──
-.kpi-value-duty { color: @wall-dark !important; }
-
-// ── 2D mode (flat map, no walls) ──
-body.view-2d #view-flat, body.view-2d #wall-scale { display: none !important; }
-
-// Colour chips: a small square of the map colour next to the word that names it (legend bar, map badge)
-.lg-tariff-wrap { position: relative; display: inline-block; width: 56px; height: 10px; flex-shrink: 0; }
-.lg-chip { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -0.5px; box-shadow: 0 0 0 0.5px rgba(35,31,32,0.25); flex-shrink: 0; }
-
-// Arc colour key (effective duty rate)
-.lg-arcrate { display: inline-block; width: 60px; height: 5px; border-radius: 2px; flex-shrink: 0; }
-.lg-arcw { margin-left: 6px; }
-.lg-arcrate-wrap { position: relative; display: inline-block; width: 60px; height: 9px; }
-.lg-arcrate-wrap .lg-arcrate { position: absolute; top: 2px; left: 0; }
-.lg-arcmid-tick { position: absolute; top: 0; width: 1.5px; height: 9px; background: @ungrey-dark; transform: translateX(-50%); }
+.ap-more { margin-top: 4px; font-size: 12px; }
 
 // Flow direction and minimum flow (inside the Display popover) only matter for the 'All flows' view
 body:not(.flows-all) .tb-pop-all { opacity: 0.45; pointer-events: none; }
 body.flows-all .tb-pop-hint { display: none; }
-// 'Arcs shown … of …' only means something once arcs are drawn
-body:not(.flows-arcs) #legend-panel #total-stats { display: none; }
-
-.lg-circle-key { width: 11px !important; height: 11px !important; background: #d9cfc9; border: 1.5px solid #fff; box-shadow: 0 0 0 1px @ungrey-border; }
-.lg-taper { flex-shrink: 0; margin-left: 4px; }
-
-.lbl-step { background: #fff; border: 1px solid rgba(171,29,55,0.45); border-radius: 3px; padding: 1px 5px; font-size: 10.5px;
-  font-weight: 700; color: @wall-dark; text-shadow: none; transform: translateY(-14px);
-  span { font-weight: 600; color: @ungrey-text; margin-left: 3px; } }
-
-// Arc tooltip: product mix
-#tooltip .tt-mix { margin-top: 8px; padding-top: 6px; border-top: 1px solid @ungrey-border;
-  .tt-mix-head { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: @unblue-dark; margin-bottom: 3px;
-    span { font-weight: 400; text-transform: none; letter-spacing: 0; color: @ungrey; margin-left: 4px; } }
-  table { width: 100%; border-collapse: collapse; }
-  td { font-size: 11px; padding: 2px 0; vertical-align: middle; }
-  td.ar { text-align: right; white-space: nowrap; padding-left: 8px; font-family: @font-mono; }
-  .mix-name { color: @ungrey-dark; }
-  .mix-hs { font-size: 9px; color: @ungrey; font-family: @font-mono; }
-  .mix-bar { display: inline-block; height: 6px; background: #b9aea6; margin-right: 4px; border-radius: 1px; vertical-align: middle; }
-  .mix-rate { font-weight: 700; }
-  .tt-mix-note { font-size: 9.5px; color: @ungrey-text; font-style: italic; margin-top: 2px; line-height: 1.3; }
-}
-#tooltip { max-width: 360px; }
