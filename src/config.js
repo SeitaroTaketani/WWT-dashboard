@@ -31,7 +31,8 @@ export const CONFIG = {
         colors: ['#f4f0f6', '#e2d3e7', '#c7a9d0', '#a978b6', '#8a4f9e', '#5e2b75'],
         noData: '#f7f5f3',   // base of the 'no data' hatch (see noDataHatch) — must never look like a low value
         noDataLine: '#cbc3bd',
-        neutral: '#dcd6d0',  // areas whose final status has not been agreed (no colour-code in the UN map data): no economy's colour
+        neutral: '#dcd6d0',
+        plain: '#e9e5e1',    // land when the lens draws its data as circles or arcs  // areas whose final status has not been agreed (no colour-code in the UN map data): no economy's colour
         border: '#ffffff',   // UN cartographic standard: white borders
     },
 
@@ -76,6 +77,7 @@ export const VIEW3D = {
     hoverArcs: 8,             // supplier arcs drawn when hovering an economy
     circleMaxRadius: 9,       // scene units (world ≈ 550 wide) for the largest duty payer
     circleMinRadius2d: 1.6,   // 2D view: smallest circle, so small heavily taxed economies stay visible
+    circleUniformRadius: 2.2, // 'Tariffs' lens dots: one size (the colour is the data)
     arcStepAt: 0.5,           // share of the arc where the duty is added (same place on every arc)
     arcStepExaggeration: 4,   // extra width after the step = width × rate × this (tariffs of 1–12 % are invisible at 1×)
     labelTopTariff: 6,        // number of highest walls labelled by default
@@ -112,12 +114,21 @@ export const STATE = {
     selectedImporters: new Set(),
     flowFilters: new Set(['north-south', 'south-north', 'south-south', 'north-north']),
     thresholdMode: 'auto',
-    importerNeed: 'all',
+    importerNeed: 'all',     // 'all' | 'high' (highest-need importers) | 'ldc' (least developed countries, story only)
     flowMetric: 'duty',      // arcs: 'duty' (estimated duties paid) | 'value' (trade value)
     arcColor: 'rate',
     flowView: 'importers',   // arcs shown: 'importers' (none; importer circles) | 'top' | 'region' | 'all'        // arc colour: 'rate' (effective duty rate) | 'ns' (North/South category)
     view: '2d',              // '2d' (flat, top-down; importer circles coloured by tariff; the default) | '3d' (tariff walls, tilted)     // 'all' | 'high' (highest-need quarter, global quartiles)
     focusedIso: null,
+    // explorer: the view (tab), the map lens and their options
+    tab: 'map',              // 'map' | 'race' | 'compare' | 'products' | 'table'
+    lens: 'tariffs',         // 'tariffs' | 'duties' | 'flows' | 'water' ('story' while the story draws the map)
+    flowInto: 'high',        // Trade flows: into the highest-need economies or all
+    flowShow: 'corridors',   // Trade flows: the largest corridors or by importing region
+    focusDir: 'imp',         // the focused economy's suppliers ('imp') or markets ('exp')
+    raceWho: 'suppliers',    // Over time: 'suppliers' | 'buyers'
+    raceOf: 'high',          // Over time: of the highest-need economies or all
+    bubble: 'duty',          // Compare: bubble size = 'duty' | 'imports'
 
     // loaded data
     countries: {}, products: null, tariffs: {}, water: {}, walls: {}, flowsByYear: {}, trend: null,

@@ -374,10 +374,23 @@ export const Map3D = {
 
     needColor: d3.scaleLinear().domain(CONFIG.need.domain).range(CONFIG.need.colors).clamp(true),
 
-    // Ground fill: the need ramp. null = no data (hatched).
+    // Ground fill for the active lens: 'need' (purple ramp), 'tariff' (the median-centred tariff scale) or 'plain' (land only, for
+    // lenses whose data are circles or arcs). null = no data (hatched).
+    groundMode: 'need',
     groundColor(iso) {
+        if (this.groundMode === 'plain') return iso ? CONFIG.need.plain : null;
+        if (this.groundMode === 'tariff') {
+            const t = iso ? STATE.tariffView?.[iso]?.value : null;
+            return t != null ? tariffColor(t) : null;
+        }
         const need = iso ? STATE.water[iso]?.without : null;
         return need != null ? this.needColor(need) : null;
+    },
+
+    setGroundMode(mode, force = false) {
+        if (mode === this.groundMode && !force) return;
+        this.groundMode = mode;
+        this.drawGround();
     },
 
     // 'No data' = light base with grey diagonal hatching, so it can never be read as a low value
@@ -887,32 +900,26 @@ export const Map3D = {
             .filter(Boolean);
     },
 
-    setFlows(flows, importerStats = {}, labelIsos = []) {
+    // nodes: [{ iso, size (≥ 0, area-proportional), color }]; sizes are scaled to the largest. uniform = one radius for all.
+    setFlows(flows, nodes = [], labelIsos = [], { uniform = false } = {}) {
         this.invalidate();
         this._clearArcs(this.arcObjects, this.arcGroup);
         this.arcObjects = this._drawArcs(flows, this.arcGroup);
         this.setHoverArcs([]);
         this.nodeGroup.children.slice().forEach(o => { this.nodeGroup.remove(o); o.geometry?.dispose(); o.material?.dispose(); });
 
-        // Importer circles: size = estimated duties paid (who pays, and how heavily). Colour: 3D = effective duty rate (same key
-        // as the arcs; the tariff is the wall), 2D = the importer's tariff (same red scale as the walls; no walls in 2D).
-        // The 2D view keeps a minimum radius so that small but heavily taxed economies stay visible.
-        const entries = Object.entries(importerStats).filter(([, s]) => s.duty > 0);
-        const rScale = d3.scaleSqrt().domain([0, d3.max(entries, e => e[1].duty) || 1]).range([STATE.view === '2d' ? VIEW3D.circleMinRadius2d : 0.7, VIEW3D.circleMaxRadius]);
-        entries.sort((a, b) => b[1].duty - a[1].duty);          // big first, small on top
-        entries.forEach(([iso, s], i) => {
-            const p = this.scenePos(iso, 0.25);
+        const minR = STATE.view === '2d' ? VIEW3D.circleMinRadius2d : 0.7;
+        const rScale = d3.scaleSqrt().domain([0, d3.max(nodes, n => n.size) || 1]).range([minR, VIEW3D.circleMaxRadius]);
+        nodes.slice().sort((a, b) => b.size - a.size).forEach((n, i) => {          // big first, small on top
+            const p = this.scenePos(n.iso, 0.25);
             if (!p) return;
-            const r = rScale(s.duty);
-            const tariff = STATE.tariffView?.[iso]?.value;
-            const col = STATE.view === '2d' ? hex(tariff == null ? '#aea29a' : tariffColor(tariff))
-                : STATE.arcColor === 'ns' ? 0x4f4740 : hex(this.arcRateColor(s.duty / s.value * 100));
+            const r = uniform ? VIEW3D.circleUniformRadius : rScale(n.size);
             const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 32).rotateX(-Math.PI / 2),
-                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, depthWrite: false }));
+                new THREE.MeshBasicMaterial({ color: hex(n.color), transparent: true, opacity: 0.92, depthWrite: false }));
             disc.position.copy(p);
             disc.renderOrder = 5 + i * 0.001;
-            disc.userData.iso = iso;
-            // white halo + dark hairline so circles read over red walls and blue ground alike
+            disc.userData.iso = n.iso;
+            // white halo + dark hairline so circles read over any ground
             const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.45, 32).rotateX(-Math.PI / 2),
                 new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
             ring.position.copy(p).setY(0.26);

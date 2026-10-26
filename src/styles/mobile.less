@@ -20,24 +20,13 @@
   #kpi-bar { flex-wrap: wrap; gap: 4px 12px; padding: 6px 12px 8px; min-height: 0; }
   .kpi-ctx { flex: 1 1 100%; flex-direction: row; align-items: baseline; gap: 10px;
     .kpi-goods { max-width: 62vw; font-size: 14px; } }
-  #kpi-bar > .kpi-divider, #duty-fld { display: none; }
+  #kpi-bar > .kpi-divider, .kpi-note { display: none; }
   .kpi-inner { flex: 1 1 100%; gap: 4px 18px; padding-right: 28px;
     -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
   .kpi-label, .kpi-lead .kpi-label { white-space: nowrap; max-width: none; font-size: 11.5px; }
   .kpi-lead .kpi-value { font-size: 19px; }
   .kpi-value { font-size: 16px; }
 
-  // On the map: the lens tabs only, on a white band; size, colour and view live in the Filters sheet
-  .map-top {
-    top: 0; left: 0; right: 0; gap: 0; flex-wrap: nowrap;
-    background: rgba(255, 255, 255, 0.94); border-bottom: 1px solid @ungrey-border;
-    > * { background: none; padding: 0; border-radius: 0; }
-    .map-top-r, .tb-more, .tb-cap, #scatter-toggle { display: none; }
-    .map-top-l { flex: 1; min-width: 0; }
-    .tb-seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 6px; width: 100%;
-      &::-webkit-scrollbar { display: none; } }
-    .btn-toggle { font-size: 14px; padding: 10px 10px 11px; background-position: 10px 100%; &.active { background-size: calc(100% - 20px) 2px; } }
-  }
   .map-bl { left: 8px; bottom: 8px; }
   .legend { max-width: calc(100vw - 64px); font-size: 12px; &.min .lg-t { font-size: 13px; } .lg-x { width: 30px; height: 26px; } }
   .zoomctl { right: 8px; bottom: 8px; button { width: 34px; height: 34px; } #view-zoom-in, #view-zoom-out { display: none; } }

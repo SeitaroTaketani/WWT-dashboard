@@ -19,7 +19,12 @@ English UI. UNCTAD house style is the top design priority. Read `README.md` for 
 - `map3d.js` renders on demand: after changing the scene call `Map3D.invalidate()` (sets a dirty flag read by `_tick`).
   QA runs on software GL (SwiftShader), so its fps/timing numbers are pessimistic.
 - The deep link is the URL hash (`#y=2024&p=all&d=MFN&r=Global&…`, see `src/deepLink.js`); `hashchange` reloads the page. 2D is the default view (`STATE.view`): only `v=3d` is written to the link, so older links without `v` open in 2D.
+- Explorer state: `STATE.tab` (Map / Over time / Compare / Products / Table) and `STATE.lens` (tariffs / duties / flows / water;
+  `'story'` while the story draws the map). `App._applyLens` maps the lens onto the older flow settings (`flowView`, `flowMetric`, …),
+  `App._nodes` builds the circles and `Map3D.setGroundMode` colours the land. 3D walls only exist in the Tariffs lens.
 - **No hash = the story** (`src/story.js`, first screen); any view hash opens the explorer. The story keeps the address bare (no `DeepLink.write` while it is open), so QA pages that test the explorer must load with a hash (`#y=2024`). Story figures are computed from the loaded data and checked against `scripts/validation.json` in `qa/interact.mjs`.
+  **The story speaks of groups (need quarters, the least developed countries) and names no economy** — not in its words, not on its
+  map (no wall or circle labels): singling out one country is avoided on purpose. QA fails if an economy's name appears in a chapter.
 - **MFN only.** The UI shows MFN tariffs only (`STATE.duty` stays `'MFN'`); applied (AHS) rates remain in `tariffs.json` and the
   pipeline's validation but are not shown until the user has validated them. Do not re-add an MFN/applied switch without asking.
 - Map data: fills, picking and walls use the `economies-color` layer of the UN TopoJSON (special areas carry the colour code of an

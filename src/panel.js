@@ -1,4 +1,5 @@
-// Country detail panel (SHC "insight panel" styling).
+// The profile (right): the world or the region in scope when no economy is selected, else the selected economy.
+// Always on screen on a desktop; a sheet on a phone.
 import * as d3 from 'd3';
 import { CONFIG, STATE, TARIFF_SCALE, fmtUSD, fmtPct } from './config.js';
 import { Data } from './data.js';
@@ -19,24 +20,15 @@ export const Panel = {
         });
     },
 
-    open(iso) {
-        $('insight-panel').classList.add('open');
-        document.body.classList.add('panel-open');
-        this.render(iso);
-        // The trend chart needs every year's totals; fetch them once in the background and re-render.
-        if (!STATE.trend && !this._trendLoading) {
-            this._trendLoading = true;
-            Data.loadTrend().then(() => { if (STATE.focusedIso) this.render(STATE.focusedIso); })
-                .finally(() => { this._trendLoading = false; });
-        }
-    },
-
-    close() {
-        $('insight-panel').classList.remove('open');
-        document.body.classList.remove('panel-open');
+    // The economy's trend needs every year's totals: fetched once (shared with the time line), then drawn
+    loadTrend() {
+        if (STATE.trend) return;
+        Data.loadTrend().then(() => this.render(STATE.focusedIso));
     },
 
     render(iso) {
+        $('insight-panel').classList.toggle('scope', !iso);
+        if (!iso) { this.renderScope(); return; }
         const c = STATE.countries[iso] || { name: iso };
         $('panel-country-name').textContent = c.name;
         // What the economy is, in words separated by dots; the groups UNCTAD follows (LDC, SIDS) are navy
@@ -70,6 +62,36 @@ export const Panel = {
         html += this._suppliers(iso, tot);
         html += this._hsTable(iso);
         html += `<div class="si-foot">Goods: ${Data.productLabel()}. Tariffs: WITS/TRAINS simple averages. Trade: UN Comtrade, importer-reported with exporter mirror fallback.</div>`;
+        $('panel-body').innerHTML = html;
+    },
+
+    // The world or the region: what it imports and pays, and the economies that lead each ranking (each row opens its profile)
+    renderScope() {
+        const where = STATE.region === 'Global' ? 'World' : STATE.region;
+        $('panel-country-name').textContent = where;
+        $('panel-country-meta').innerHTML = `<div class="tags"><span class="tag grey">${Data.productLabel().replace(/ \(\d+ HS codes\)$/, '')}</span><span class="tag grey">${STATE.year}</span><span class="tag grey">MFN tariffs</span></div>`;
+        const flows = STATE.allFlows.filter(d => Data.inScope(d.importer) && (STATE.region === 'Global' || Data.inScope(d.exporter)));
+        const imp = d3.sum(flows, d => d.value);
+        const tot = Data.importerTotals();
+        const payers = Object.entries(tot).filter(([iso]) => Data.inScope(iso)).sort((a, b) => b[1].duty - a[1].duty);
+        const per = Data.dutyPer100(payers.map(([iso]) => iso));
+        const tariffs = Object.entries(STATE.tariffView).filter(([iso]) => Data.inScope(iso)).sort((a, b) => b[1].value - a[1].value);
+        const exp = d3.rollups(flows, v => d3.sum(v, d => d.value), d => d.exporter).sort((a, b) => b[1] - a[1]);
+        let html = this._facts([
+            { value: fmtUSD(imp), label: `imports of these goods, ${STATE.year}`, sub: STATE.region === 'Global' ? 'all partners' : `trade within ${where}` },
+            { cls: 'duty', value: per ? `$${per.per100.toFixed(2)}` : '—', label: 'in duties on every $100 imported', sub: per ? `${fmtUSD(per.duty)} in all` : '' },
+            { cls: 'hi', value: fmtPct(d3.median(tariffs, d => d[1].value)), label: 'median MFN tariff', sub: `${tariffs.length} economies with data` },
+            { cls: 'need', value: `${Object.keys(STATE.water).filter(iso => Data.inScope(iso)).length}`, label: 'economies with a safe-water estimate', sub: 'WHO/UNICEF JMP 2024' },
+        ]);
+        const list = (title, rows, fmt, color) => `<div class="si-section"><div class="si-label">${title}</div><div class="si-partners">
+            ${rows.slice(0, 6).map(([iso, v], i) => `<div class="si-partner-row row rank" data-iso="${iso}" role="button" tabindex="0" style="--c:${color}" title="Open ${Data.name(iso)}">
+                <span class="bar"><i style="width:${(v / rows[0][1] * 100).toFixed(1)}%"></i></span>
+                <span class="rk">${i + 1}</span><span class="nm">${Data.name(iso)}</span><span class="vl">${fmt(v, iso)}</span></div>`).join('')}
+            </div></div>`;
+        html += list('Largest duty payers', payers.map(([iso, t]) => [iso, t.duty]), (v, iso) => `${fmtUSD(v)} · $${(tot[iso].duty / tot[iso].value * 100).toFixed(2)} per $100`, CONFIG.arcRate.colors[3]);
+        html += list('Highest MFN tariffs', tariffs.map(([iso, t]) => [iso, t.value]), (v) => fmtPct(v), CONFIG.tariff.colors[2]);
+        html += list('Largest suppliers', exp, (v) => `${fmtUSD(v)} · ${(v / imp * 100).toFixed(0)}%`, CONFIG.arcRate.colors[1]);
+        html += `<div class="si-foot">Select an economy on the map, in a chart, in a list or with “Find an economy” for its profile.</div>`;
         $('panel-body').innerHTML = html;
     },
 

@@ -126,59 +126,20 @@ select.tb-sel {
   &.flow-nn input { accent-color: var(--un-color-grey); }
 }
 
-// Country picker field: "From  All Exporters ▾" and its menu
-.picker-wrapper { position: relative; z-index: 50; }
-.country-picker-btn {
-  justify-content: space-between;
-  min-width: 128px;
-  &.has-selection { border-bottom-color: @unblue-dark; color: @unblue-dark; }
-  .picker-value { max-width: 124px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .picker-badge {
-    font-size: 11px; font-weight: 700; color: @unblue-dark; background: none; padding: 0;
-    &::before { content: '('; } &::after { content: ')'; }
-    &.hidden { display: none; }
-  }
+// "Find an economy": a field on a hairline, the list floats under it
+.search { position: relative; }
+.search input {
+  width: 200px; border: 0; border-bottom: 1px solid @grey-rule; border-radius: 0; background: transparent;
+  padding: 6px 2px; font: 600 13px/1.2 @font-family; color: @ungrey-dark;
+  &::placeholder { color: @ungrey-text; font-weight: 500; }
+  &:focus { border-bottom-color: @unblue-dark; outline: none; }
 }
-.country-picker-menu {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  margin-top: 6px;
-  width: 268px;
-  background: #fff;
-  border-radius: @radius-ui;
-  box-shadow: @pop;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  max-height: 420px;
-  z-index: 50;
+.search-list {
+  position: absolute; top: calc(100% + 6px); right: 0; width: 280px; max-height: 340px; overflow: auto; margin: 0; padding: 4px 0;
+  list-style: none; background: #fff; border-radius: @radius-ui; box-shadow: @pop; z-index: 70;
   &.hidden { display: none; }
-
-  .picker-search-area {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px 6px;
-    border-bottom: 1px solid @rule-soft;
-    input {
-      flex: 1;
-      min-width: 0;
-      border: 0;
-      border-bottom: 1px solid @grey-rule;
-      background: transparent;
-      padding: 6px 2px;
-      font: 500 12.5px/1.2 @font-family;
-      color: @ungrey-dark;
-      outline: none;
-      &:focus { border-bottom-color: @unblue-dark; }
-      &::placeholder { color: @ungrey-text; }
-    }
-    .picker-clear {
-      border: 0; background: none; padding: 4px 0; cursor: pointer;
-      font: 600 12px/1.2 @font-family; color: @unblue-dark;
-      &:hover { color: @unblue-text; text-decoration: underline; }
-    }
-  }
-  .picker-list { flex: 1; overflow-y: auto; padding: 4px 6px 8px; }
+  li { padding: 6px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: @ungrey-dark;
+    small { color: @ungrey-text; }
+    &:hover, &.on { background: @unblue-bg; color: @unblue-dark; }
+    &.none { color: @ungrey-text; cursor: default; background: none; } }
 }

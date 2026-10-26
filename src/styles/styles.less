@@ -31,7 +31,7 @@ button { font-family: @font-family; }
 ::-webkit-scrollbar-thumb:hover { background: @ungrey; }
 
 // ── Layout shells ─────────────────────────────────────────────
-// header · KPI strip · stage (analysis dock | map | country panel) · time line · footer
+// header · KPI strip · stage (map or a chart | profile) · time line · footer
 main {
   display: flex;
   flex: 1;
@@ -99,87 +99,6 @@ main {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
-
-// ── Checkboxes in the country pickers ─────────────────────────
-.custom-checkbox {
-  appearance: none;
-  background-color: #fff;
-  border: 1px solid @grey-rule;
-  width: 14px;
-  height: 14px;
-  border-radius: 2px;
-  display: grid;
-  place-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  margin: 0;
-
-  &::before {
-    content: '';
-    width: 9px;
-    height: 9px;
-    transform: scale(0);
-    transition: 120ms transform ease-in-out;
-    box-shadow: inset 1em 1em @unblue-dark;
-    transform-origin: center;
-    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
-  }
-  &:checked { border-color: @unblue-dark; }
-  &:checked::before { transform: scale(1); }
-  &:indeterminate::before { transform: scale(1); clip-path: inset(38% 10%); }
-}
-
-// ── Country picker list ───────────────────────────────────────
-.picker-section-header {
-  padding: 8px 8px 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: @ungrey-text;
-  background: #fff;
-  border-bottom: 1px solid @ungrey-border;
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-
-.group-option, .country-option {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 8px;
-  font-size: 12.5px;
-  color: @ungrey-dark;
-  cursor: pointer;
-  transition: background 0.1s, color 0.1s;
-  &:hover { background: @unblue-bg; color: @unblue-dark; }
-}
-.group-option { border-bottom: 1px solid @rule-soft; }
-
-.group-toggle {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: @ungrey-text;
-  font-size: 7px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.15s, color 0.15s;
-  line-height: 1;
-  &:hover { color: @unblue-dark; }
-  &[aria-expanded="true"] { transform: rotate(90deg); }
-}
-
-.group-icon { display: none; }
-.group-label { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.group-count { font-size: 11px; color: @ungrey-text; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.group-children.hidden { display: none; }
 
 // ── Component imports ─────────────────────────────────────────
 @import 'controls.less';

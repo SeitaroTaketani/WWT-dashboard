@@ -23,7 +23,7 @@ console.log(await page.evaluate(async () => {
     t('setFlows', () => Map3D.setFlows(S.filteredFlows, S.nodeStats, []));
     t('legend', () => App.renderLegend());
     t('kpis', () => App.renderKPIs());
-    t('scatter', () => window.__Scatter.render());
+    t('compare', () => window.__Views.compare.render(false));
     a = performance.now(); await App.update({ walls: false }); out.fullUpdate = Math.round(performance.now() - a);
     return out;
 }));

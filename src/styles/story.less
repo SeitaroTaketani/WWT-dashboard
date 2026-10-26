@@ -9,15 +9,14 @@
 #story { display: none; }
 
 body.story {
-  #main-header, #kpi-bar, #timeline, #tabbar, #map-footer, #analysis-panel, #insight-panel,
-  .map-top, .map-bl, .zoomctl, #view-hint, #tooltip, #mobile-filter-panel { display: none !important; }
+  #main-header, #kpi-bar, #timeline, #tabbar, #map-footer, #insight-panel, .view,
+  .stage-top, .map-bl, .zoomctl, #view-hint, #tooltip, #mobile-filter-panel { display: none !important; }
+  #mapwrap.off { visibility: visible; }
   #mapwrap { left: 0 !important; }
   .map-area { background: #fff; }
 
-  // Labels: one kind per chapter
-  &[data-chapter="claim"], &[data-chapter="need"], &[data-chapter="trade"], &[data-chapter="group"] { .lbl-wall { display: none; } }
-  &[data-chapter="claim"], &[data-chapter="need"], &[data-chapter="walls"], &[data-chapter="lead"] { .lbl-node { display: none; } }
-  .lbl-guide { display: none; }
+  // No names on the story's map: it speaks of groups (an economy's own figures are in the explorer)
+  .lbl-wall, .lbl-node, .lbl-guide { display: none; }
 
   #story { display: block; }
 }
@@ -96,6 +95,8 @@ body[data-chapter="claim"] .st-veil, body[data-chapter="end"] .st-veil {
 .st-count { font-size: 12px !important; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: @ungrey-text !important; margin: 0 0 12px !important;
   b { color: @unblue-dark; } }
 .st-foot { font-size: 13px !important; color: @ungrey-text !important; }
+// Why it matters: one line under the headline, for the reader who will act on it
+.st-text .st-why { font-size: 17px; line-height: 1.45; font-weight: 700; color: @unblue-dark; margin: -2px 0 16px; max-width: 30em; }
 .st-text .c-hi { color: @ink-hi; }
 .st-text .c-lo { color: @ink-lo; }
 .st-text .c-duty { color: @ink-duty; }
@@ -129,14 +130,11 @@ body[data-chapter="claim"] .st-veil, body[data-chapter="end"] .st-veil {
   .sc-d { stroke: #fff; stroke-width: 0.8; opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(0.2);
     transition: opacity 0.35s ease, transform 0.35s ease; }
   .sc-q { fill: none; stroke: @ungrey-dark; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: 0; transition: opacity 0.5s ease 1.1s; }
-  .sc-q-l { font-size: 12px; font-weight: 800; fill: @ungrey-dark; opacity: 0; transition: opacity 0.5s ease 1.2s; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
-  .sc-names { opacity: 0; transition: opacity 0.5s ease 1.5s; }
-  .sc-l { font-size: 11.5px; font-weight: 700; fill: @ungrey-dark; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round;
-    &.exc { font-weight: 600; fill: @ungrey-text; } } }
+  .sc-q-l { font-size: 12px; font-weight: 800; fill: @ungrey-dark; opacity: 0; transition: opacity 0.5s ease 1.2s; paint-order: stroke; stroke: #fff; stroke-width: 3px; } }
 .st-step.on .st-scatter {
   .sc-d { opacity: 0.4; transform: none; transition-delay: calc(var(--i) * 6ms); }
   .sc-d.hh { opacity: 1; stroke: @ungrey-dark; stroke-width: 1; }
-  .sc-q, .sc-q-l, .sc-names { opacity: 1; } }
+  .sc-q, .sc-q-l { opacity: 1; } }
 
 // Small keys under the words
 .st-key { display: flex; align-items: center; gap: 10px; font-size: 12.5px; line-height: 1.4; color: @ungrey-text; margin-top: 4px;
@@ -150,11 +148,19 @@ body[data-chapter="claim"] .st-veil, body[data-chapter="end"] .st-veil {
 // Charts in the words. Their bars grow when the chapter comes in.
 .st-chart { margin: 6px 0 12px; }
 .st-wait { font-size: 12.5px !important; color: @ungrey-text !important; }
+// Imports as a multiple of the first year: the highest-need economies (need purple) against the world (trade)
 #st-spark svg { display: block; width: 100%; max-width: 400px; height: auto; overflow: visible;
-  .sp-area { fill: @trade-fill; } .sp-line { fill: none; stroke: @trade-line; stroke-width: 2; }
-  circle { fill: #fff; stroke: @ungrey-dark; stroke-width: 1.6; }
-  .sp-v { font-size: 12px; font-weight: 700; fill: @ungrey-dark; } .sp-z { font-size: 14px; font-weight: 800; }
+  .sp-base { stroke: @rule-soft; }
+  .sp-line { fill: none; stroke-width: 2.2; &.sp-hi { stroke: @ink-need; stroke-width: 2.8; } &.sp-w { stroke: @trade-line; } }
+  circle { fill: #fff; stroke-width: 1.8; &.sp-hi { stroke: @ink-need; } &.sp-w { stroke: @trade-line; } }
+  .sp-v { font-size: 15px; font-weight: 800; &.sp-hi { fill: @ink-need; } &.sp-w { fill: @ungrey-dark; } }
+  .sp-n { font-size: 12px; font-weight: 600; fill: @ungrey-text; }
   .sp-y { font-size: 11px; fill: @ungrey-text; } }
+
+// The last chapter's "Find an economy": the header field, larger, the list under it
+.st-search { margin: 4px 0 22px; max-width: 360px;
+  input { width: 100%; font-size: 16px; padding: 9px 2px; border-bottom: 1.5px solid @ungrey-dark; }
+  .search-list { left: 0; right: auto; width: 100%; } }
 
 .st-stairs .sb-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; height: 150px; max-width: 400px; }
 .sb { display: flex; flex-direction: column; align-items: stretch; height: 100%; justify-content: flex-end; }

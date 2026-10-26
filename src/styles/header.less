@@ -6,7 +6,8 @@
   background: @unblue-bg;
   border-bottom: 5px solid @unblue;
   flex-shrink: 0;
-  z-index: 30;
+  position: relative;
+  z-index: 60;            // its menus (Export, the economy search) open over the stage and the profile
 
   .header-inner { padding: 0 16px; }
 
@@ -52,7 +53,7 @@
   @media (max-width: 1360px) {
     .header-text h3 { font-size: 18px; }
     .header-actions { gap: 14px; > .tb-fld > .tb-cap { display: none; } }
-    .country-picker-btn { min-width: 112px; .picker-value { max-width: 104px; } }
+    .search input { width: 160px; }
   }
   @media (max-width: 1640px) { .header-sources { display: none; } }
 }

@@ -178,6 +178,8 @@ export const Data = {
         if (STATE.importerNeed === 'high') {
             const q3 = this.highNeedThreshold();
             flows = flows.filter(d => (this.needOf(d.importer) ?? -1) >= q3);
+        } else if (STATE.importerNeed === 'ldc') {      // the story's least developed countries chapter
+            flows = flows.filter(d => STATE.countries[d.importer]?.ldc);
         }
         // Importer circles: duties paid per importer in scope (independent of the focused economy)
         STATE.importerStats = this.importerStats(flows);
@@ -185,7 +187,8 @@ export const Data = {
         // Focus mode: show the focused economy's own corridors (unless the user picked countries)
         const picked = STATE.selectedExporters.size || STATE.selectedImporters.size;
         const focus = STATE.focusedIso && !picked ? STATE.focusedIso : null;
-        if (focus) flows = STATE.allFlows.filter(d => d.exporter === focus || d.importer === focus);
+        // the focused economy's own corridors: its suppliers (imports, the default) or its markets (exports)
+        if (focus) flows = STATE.allFlows.filter(d => (STATE.focusDir === 'exp' ? d.exporter : d.importer) === focus);
 
         STATE.scopeFlows = flows;
         STATE.totalScope = d3.sum(flows, d => this.mv(d));

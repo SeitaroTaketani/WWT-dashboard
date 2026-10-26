@@ -50,12 +50,13 @@ UN Comtrade country report and run `python scripts/extract_comtrade.py <Country_
 | `src/config.js` | Colours, `VIEW3D` tunables (camera angle, wall height, arc widths…), state |
 | `src/data.js` | Loading, product aggregation, flow filtering (SHC auto threshold), need/tariff quartiles |
 | `src/map3d.js` | Three.js scene: ground texture, tariff walls (shader), arcs, nodes, labels, picking |
-| `src/main.js` | UI wiring, legend (on the map), KPI strip, tooltip, animation, phone tab bar |
-| `src/panel.js` | Country panel (right) |
-| `src/scatter.js` | Need-vs-tariff analysis dock (left), linked to the map |
+| `src/main.js` | UI wiring: lenses and views, legend (on the map), KPI strip, tooltip, animation, phone tab bar |
+| `src/panel.js` | Profile (right): the world / region in scope, or the selected economy |
+| `src/views/` | Over time (`race.js`), Compare (`compare.js`) |
+| `src/search.js` | "Find an economy" |
 | `src/timeline.js` | Time line (bottom): trade in scope per year from `data/trend.json`; click or drag to choose the year |
 | `src/story.js` | The story (first screen): chapters, their figures and map scenes (`Map3D.frameLonLat`, `setEmphasis`, `setNodesVisible`) |
-| `src/styles/` | `controls.less` (tabs, fields, popovers), `header`, `kpi`, `map` (overlays, legend, tools, tooltip), `timeline`, `story`, `panels`/`panel` (country panel), `wwt` (analysis dock), `mobile`, `modals` |
+| `src/styles/` | `controls.less` (tabs, fields, search), `header`, `kpi`, `map` (overlays, legend, tools, tooltip), `timeline`, `story`, `panels`/`panel` (profile), `wwt` (stage bar and views), `mobile`, `modals` |
 | `src/csv.js`, `src/deepLink.js`, `src/methodology.js`, `src/snapshot.js` | CSV export, shareable URL hash, methodology modal, PNG export |
 | `qa/` | Playwright checks against a running preview server (see below) |
 | `docs/` | [`METHODOLOGY.md`](docs/METHODOLOGY.md), screenshots, and `archive/` (the original plan, build log and hand-off report) |
@@ -80,24 +81,35 @@ The browser is found automatically (`PW_CHROME` overrides it); otherwise run `np
 ## Screen layout
 
 **Story (first screen, no hash in the address).** The message in seven chapters over the full-screen map: where safely managed
-drinking water is lacking (the 40 highest-need economies; economies without a WHO/UNICEF estimate hatched), the trade (2010–2024),
-the tariff walls (3D, Africa) with the median tariff by need quarter, the 30 high need · high tariff economies (the scatter, with
-the exceptions), spare parts against machines (the product × need matrix),
-the duties one economy actually pays on every $100 it imports, and the share of duties the highest-need economies pay against their
-share of imports. Scrolling moves from chapter to chapter (`src/story.js`); every figure is computed from the loaded
-data for the reference view. "Explore the data" opens the explorer; the explorer's **Story** button opens the story again.
+drinking water is lacking (the 40 highest-need economies; economies without a WHO/UNICEF estimate hatched), the trade (2010–2024,
+the highest-need economies against the world), the tariff walls (3D, Africa) with the median tariff by need quarter, the 30 high
+need · high tariff economies (the scatter), spare parts against machines (the product × need matrix), the duties the least developed
+countries pay on every $100 they import (against the world, the highest-need and the best-access economies), and the share of duties
+the highest-need economies pay against their share of imports. Each chapter: a headline that says what the finding means, one line on
+why it matters (`.st-why`), then the evidence. **The story points at groups and names no economy** (no names in the words or on its
+map; `qa/interact.mjs` checks it): an economy's own figures are in the explorer, which the last chapter opens through "Find an economy".
+Scrolling moves from chapter to chapter (`src/story.js`); every figure is computed from the loaded data for the reference view.
+"Explore the data" opens the explorer; the explorer's **Story** button opens the story again.
 
-**Explorer.**
+**Explorer.** Header (title; region, "Find an economy"; Story, Methodology, Export) · KPI strip (goods, the figures) ·
+stage (the map or a chart) | profile (right: the world or region in scope, or the selected economy) · time line (play, year) ·
+two-line footer (source and the UN map disclaimer).
 
-Header (title; region, exporter and importer fields; Methodology, Export) · KPI strip (goods, the figures, MFN/applied) ·
-stage: **Need vs tariff** dock (left) | map | country panel (right, slides over the map) · time line (play, year) · two-line footer
-(source and the UN map disclaimer). On the map: what it shows (Importers, Top 15, Regions, All flows; Display) and the view
-(2D / 3D) at the top, the legend bottom left (folds to its title), the map tools bottom right. The dock adds duties paid on every
-$100 imported (actual trade) and the product × need matrix (a click on a product filters the map). Tariffs are MFN only: applied (AHS)
-rates stay in `public/data/tariffs.json` but are not shown until they are validated. The map is coloured from the `economies-color`
+The stage bar holds the **views** (right: Map · Over time · Compare) and, on the map, the **lens** (left):
+
+| Lens | Question | Encoding | Options |
+|---|---|---|---|
+| Tariffs (default) | Where are tariffs high? | ground = MFN tariff; the 3D tool raises walls on the need ground | 3D / Top in the map tools |
+| Duties paid | Who pays, how much? | circles: size = duties, colour = duties per $100 imported | point at an economy: its suppliers |
+| Trade flows | Where does the equipment come from? | arcs supplier → importer, width = trade | into the highest-need / all economies; largest corridors / by region; with an economy: its suppliers / markets |
+| Safe water | Where is safe water lacking? | ground = share without safely managed drinking water | – |
+
+Views: **Over time** (`src/views/race.js`: a bar race of suppliers or buyers, of the highest-need or all economies, run by the time line;
+trade values only), **Compare** (`compare.js`: need × tariff bubbles, size = duties or imports, the high need · high tariff corner). Tariffs are MFN only: applied (AHS) rates stay in `public/data/tariffs.json`
+but are not shown until they are validated. The map is coloured from the `economies-color`
 layer of UNCTAD's map data (special areas take the colour named by their colour code; Jammu and Kashmir, Abyei and disputed
-islands neutral), and the walls are built from the same layer. On a phone the figures scroll
-sideways, Display and the view move into the Filters sheet, and a tab bar (Map · Need vs tariff · Filters) replaces the side panels.
+islands neutral), and the walls are built from the same layer. On a phone the figures and the stage bar scroll sideways,
+and a tab bar (Explore · Profile · Filters) opens the profile and the filters as sheets.
 UI chrome is navy and greys only, flat (2px corners, hairlines, no boxes or shadows except on what floats: menus, tooltip, dialog).
 
 ## Tuning the look

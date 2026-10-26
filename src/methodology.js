@@ -1,11 +1,16 @@
 export const METHODOLOGY_HTML = `
 <section class="method-section">
-    <h3 class="method-section-title">What the map shows</h3>
-    <p class="method-note">Three layers are stacked on an Equal Earth projection (flat in the 2D view, tilted in 3D):
-    the <strong>ground colour</strong> (UN purple) shows how much of the population lacks safely managed drinking water (need),
-    <strong>walls</strong> (UN red above, UN blue below the median economy) raised along each economy's border show the tariff it applies to water and wastewater treatment goods (barrier),
-    and <strong>circles and arcs</strong> (UN yellow) show the duties paid on, and the trade in, those goods (supply). One variable, one hue, in every view. Economies whose share of the population without safely
-    managed drinking water is highest tend to apply the highest tariffs on the equipment needed to close that gap.</p>
+    <h3 class="method-section-title">What the explorer shows</h3>
+    <p class="method-note">One variable, one hue, in every view: <strong>need</strong> (share of the population without safely managed drinking water) in UN purple,
+    the <strong>tariff</strong> in UN red above and UN blue below the median economy, <strong>duties and trade</strong> in UN yellow to brown. The map has four lenses,
+    each answering one question with one encoding:</p>
+    <dl class="method-dl">
+        <dt>Tariffs</dt><dd>Each economy coloured by its simple-average MFN tariff on the selected goods. The <strong>3D</strong> tool raises walls as high as the tariff along each border, on the need ground.</dd>
+        <dt>Duties paid</dt><dd>One circle per importer: <strong>size</strong> = estimated duties paid this year, <strong>colour</strong> = duties on every $100 it imported. Pointing at an economy draws its largest supplier corridors.</dd>
+        <dt>Trade flows</dt><dd>Arcs from supplier to importer: the 15 largest corridors into the highest-need economies, the 40 largest into all economies, or each supplier's trade with an importing region. With an economy selected: its suppliers or its markets.</dd>
+        <dt>Safe water</dt><dd>The share of the population without safely managed drinking water. Hatched: no WHO/UNICEF estimate.</dd>
+    </dl>
+    <p class="method-note">The other views: <strong>Over time</strong> (who supplies and who buys, year by year) and <strong>Compare</strong> (need against tariff, one bubble per economy). The profile on the right shows the world or region in scope, or the selected economy.</p>
 </section>
 
 <section class="method-section">
@@ -37,18 +42,7 @@ export const METHODOLOGY_HTML = `
         <dt>High-need importers</dt>
         <dd>The <strong>Importers: High need</strong> switch keeps only flows into economies in the global top quarter of the share of population without safely managed drinking water.</dd>
         <dt>Display threshold</dt>
-        <dd>As in UNCTAD's Second-Hand Clothes Trade Monitor, at most 40 arcs are drawn in Auto mode (global floor $10&thinsp;M). Exports (CSV) ignore the threshold.</dd>
-    </dl>
-</section>
-
-<section class="method-section">
-    <h3 class="method-section-title">Flow direction classification</h3>
-    <p class="method-note">Economies are classified as <strong>North</strong> (developed) or <strong>South</strong> (developing) using the UNCTAD development-status classification.</p>
-    <dl class="method-dl">
-        <dt><span class="method-flow-dot" style="background:#009EDB"></span> N&rarr;S</dt><dd>Developed exporter, developing importer</dd>
-        <dt><span class="method-flow-dot" style="background:#72BF44"></span> S&rarr;N</dt><dd>Developing exporter, developed importer</dd>
-        <dt><span class="method-flow-dot" style="background:#FBAF17"></span> S&rarr;S</dt><dd>Both developing</dd>
-        <dt><span class="method-flow-dot" style="background:#AEA29A"></span> N&rarr;N</dt><dd>Both developed</dd>
+        <dd>"Trade flows into all economies" draws the 40 largest corridors in scope. Exports (CSV) cover every corridor.</dd>
     </dl>
 </section>
 
@@ -82,28 +76,22 @@ export const METHODOLOGY_HTML = `
         MFN therefore gives an upper-bound estimate of the duties actually collected.</dd>
         <dt>Interpretation</dt>
         <dd>A static, first-order estimate of the extra cost on water treatment equipment. It does not account for exemptions for public utilities or donor projects, for smuggling, or for imports that the tariff prevents.</dd>
-        <dt>Circles</dt>
-        <dd>Each importing economy gets a circle: <strong>size</strong> = estimated duties it pays on the selected goods, <strong>colour</strong> = its effective duty rate (same key as the arcs; in the 2D view the colour is its tariff instead). This is the default view: it shows who pays, and how heavily, without drawing every trade route.</dd>
-        <dt>Show</dt>
-        <dd><strong>Importers</strong>: circles only; hovering an economy draws its 8 largest supplier corridors. <strong>Top 15</strong>: the 15 largest duty corridors into economies in the global top quarter of need. <strong>Regions</strong>: corridors grouped from each supplier to an importing region (anchored at the trade-weighted centre of that region's importers). <strong>All</strong>: every corridor above the adaptive threshold, with the North/South and threshold filters. Selecting an economy always shows its own corridors. Arcs are static and widen towards the importer, where the duty is paid.</dd>
         <dt>Arc encoding</dt>
         <dd>Every arc runs from supplier to importer. Its <strong>first half</strong> is the shipment at its export price, i.e. before any duty: it takes the 0% colour of the duty-rate scale (grey), width = trade value. At the <strong>midpoint of every arc</strong> (the same place on all arcs, so small economies are as readable as large ones) the importer's duty is added: the line turns to the duty-rate colour and widens by the rate. The widening is exaggerated ×4 so that rates of 1–12% remain visible. Hover an arc for the exact rate and duty, and for the products shipped on that corridor.</dd>
         <dt>Why arcs into the same economy differ</dt>
         <dd>The importer sets a rate per HS code; each supplier ships a different mix of codes. The corridor's effective rate is the trade-weighted mix of the importer's rates, so, for example, a supplier shipping mostly water-purifying machinery (HS 842121) to Ethiopia faces 30%, while one shipping mostly control panels (HS 853710) faces 5%. With a single HS code selected, all arcs into one economy share its rate (except duty-free intra-EU trade). The arc tooltip lists the main products, their share and the importer's rate for each.</dd>
-        <dt>Water need vs import tariff (side panel)</dt>
-        <dd>Each dot is an economy with both a water-need and a tariff estimate; colour = tariff on the map's scale, size = estimated duties paid. The shaded corner is the <strong>high need · high tariff</strong> group: the same need cut-off as the "Importers: High need" switch (top quarter of economies, about the point where a majority lacks safely managed water) and a tariff above the median economy, i.e. the red side of the colour scale. These thresholds are relative, not policy standards; the panel also reports how many economies remain with a stricter tariff cut (top quarter of tariffs). Hover a dot for its name and numbers; "Show names" labels the three largest duty payers of the group. Drag the panel edge to widen the chart. Economies without a safely-managed-water estimate (about a third of those with tariff data, e.g. China) cannot be placed and are listed under the chart. Below it, <strong>cost of $100 of equipment, with tariff</strong> shows what $100 costs once the importer's tariff is added, for each economy in the group against the median of the lowest-need quarter and of all economies.</dd>
-        <dt>Arcs</dt>
-        <dd>By default, arc <strong>width</strong> shows the duties paid (USD) and arc <strong>colour</strong> shows the effective duty rate on the corridor (duties ÷ trade value), on a scale anchored on the <strong>world average effective duty rate</strong> for the selected goods and measure (e.g. 2.46% for all 16 goods, MFN, 2024; marked by a tick on the legend bar): pale yellow below the world average, UN yellow at it, orange above, brown at 15% or more.
-        Switch <strong>Arcs</strong> to "Trade value" for width by trade, and <strong>Colour</strong> to "N/S" for the development-status colours. The display threshold adapts to the chosen measure.</dd>
+        <dt>Compare (need against tariff)</dt>
+        <dd>Each bubble is an economy with both a water-need and a tariff estimate; colour = tariff on the map's scale, size = estimated duties paid (or imports).
+        The outlined corner is the <strong>high need · high tariff</strong> group: the top-quarter need cut-off (about the point where a majority lacks safely managed water)
+        and a tariff above the median economy. These thresholds are relative, not policy standards. Need and tariff are single-year figures, so choosing another year only
+        changes the bubble sizes. Economies without a safely-managed-water estimate (e.g. China) cannot be placed and are named under the chart.</dd>
+        <dt>Over time</dt>
+        <dd>A ranking of the economies that supply (or buy) the selected goods, by trade value, for each year 2010–2024; ▶ on the time line runs it. Tariffs are not shown over
+        time: the data hold the latest year only, so duties for earlier years would be a counterfactual.</dd>
+        <dt>Arc colour</dt>
+        <dd>The duty rate on the corridor (duties ÷ trade value), on a scale anchored on the <strong>world average</strong> for the selected goods (e.g. $2.46 per $100 for all 16 goods, 2024):
+        pale yellow below the world average, UN yellow at it, orange above, brown at $15 per $100 or more. The North/South category of a corridor is given in its tooltip.</dd>
     </dl>
-</section>
-
-<section class="method-section">
-    <h3 class="method-section-title">2D view</h3>
-    <p class="method-note">The <strong>2D</strong> button flattens the map (top-down, no walls). The ground stays the share of the population without safely
-    managed drinking water, in UN purple. The tariff moves onto the importer circles: <strong>circle colour</strong> = the economy's simple-average tariff on the
-    selected goods (the same scale as the wall colour: blue below, grey at and red above the median economy, dark red at 20%), <strong>circle size</strong> = estimated duties it pays. A dark purple ground with a
-    dark red circle therefore reads as high need and a high tariff. Circles have a minimum size so that small, heavily taxed economies stay visible.</p>
 </section>
 
 <section class="method-section">

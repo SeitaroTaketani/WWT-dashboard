@@ -1,20 +1,18 @@
-// Shareable URL state: #y=2024&p=all&d=MFN&r=Global&c=KEN
+// Shareable URL state: #y=2024&p=all&r=Global&l=flows&t=race&c=KEN
+// Only what differs from the default view is written (lens Tariffs, 2D, the Map view).
 import { CONFIG, STATE } from './config.js';
+
+const LENSES = ['tariffs', 'duties', 'flows', 'water'];
+const TABS = ['map', 'race', 'compare'];      // old t=products / t=table links open on the map
 
 export const DeepLink = {
     read() {
         const h = new URLSearchParams(location.hash.slice(1));
+        const g = (k) => h.get(k);
         return {
-            year: +h.get('y') || null,
-            product: h.get('p'),
-            duty: h.get('d'),
-            region: h.get('r'),
-            focus: h.get('c'),
-            need: h.get('n'),
-            view: h.get('v'),
-            metric: h.get('m'),
-            arcColor: h.get('k'),
-            flowView: h.get('f'),
+            year: +g('y') || null, product: g('p'), region: g('r'), focus: g('c'), view: g('v'),
+            lens: g('l'), tab: g('t'), into: g('fi'), show: g('fs'), dir: g('fd'), raceWho: g('rw'), raceOf: g('ro'), bubble: g('b'),
+            flowView: g('f'),      // links from before the lenses (Importers / Top 15 / Regions / All flows)
         };
     },
 
@@ -22,23 +20,40 @@ export const DeepLink = {
         if (l.year && CONFIG.years.includes(l.year)) STATE.year = l.year;
         if (l.product) STATE.product = l.product;
         // MFN only for now: applied (AHS) rates are not shown until they are validated; old links with d=AHS open in MFN
-        if (l.need === 'high') STATE.importerNeed = 'high';
-        if (l.view === '2d' || l.view === 'biv') STATE.view = '2d';   // 'biv' = links from the old bivariate view
-        else if (l.view === '3d') STATE.view = '3d';
-        if (l.metric === 'value' || l.metric === 'duty') STATE.flowMetric = l.metric;
-        if (l.arcColor === 'ns' || l.arcColor === 'rate') STATE.arcColor = l.arcColor;
-        if (['importers', 'top', 'region', 'all'].includes(l.flowView)) STATE.flowView = l.flowView;
         if (['Global', 'Africa', 'Americas', 'Asia', 'Europe', 'Oceania'].includes(l.region)) STATE.region = l.region;
+        // old 'Map shows' choices land on the Trade flows lens with the matching options
+        const old = { top: ['high', 'corridors'], region: ['all', 'regions'], all: ['all', 'corridors'] }[l.flowView];
+        if (old) { STATE.lens = 'flows'; [STATE.flowInto, STATE.flowShow] = old; }
+        if (LENSES.includes(l.lens)) STATE.lens = l.lens;
+        if (TABS.includes(l.tab)) STATE.tab = l.tab;
+        if (l.into === 'all' || l.into === 'high') STATE.flowInto = l.into;
+        if (l.show === 'regions' || l.show === 'corridors') STATE.flowShow = l.show;
+        if (l.dir === 'exp' || l.dir === 'imp') STATE.focusDir = l.dir;
+        if (l.raceWho === 'buyers' || l.raceWho === 'suppliers') STATE.raceWho = l.raceWho;
+        if (l.raceOf === 'all' || l.raceOf === 'high') STATE.raceOf = l.raceOf;
+        if (l.bubble === 'imports' || l.bubble === 'duty') STATE.bubble = l.bubble;
+        // 3D = the tariff walls, which belong to the Tariffs lens
+        STATE.want3d = l.view === '3d';
+        if (STATE.want3d && !l.lens && !old) STATE.lens = 'tariffs';
+        STATE.view = STATE.want3d && STATE.lens === 'tariffs' ? '3d' : '2d';
     },
 
     write() {
         const p = new URLSearchParams({ y: STATE.year, p: STATE.product, r: STATE.region });
         if (STATE.focusedIso) p.set('c', STATE.focusedIso);
-        if (STATE.importerNeed === 'high') p.set('n', 'high');
-        if (STATE.view !== '2d') p.set('v', STATE.view);   // 2D is the default view, so only 3D is written to the link
-        if (STATE.flowMetric !== 'duty') p.set('m', STATE.flowMetric);
-        if (STATE.arcColor !== 'rate') p.set('k', STATE.arcColor);
-        if (STATE.flowView !== 'importers') p.set('f', STATE.flowView);
+        if (STATE.lens !== 'tariffs' && LENSES.includes(STATE.lens)) p.set('l', STATE.lens);
+        if (STATE.view === '3d') p.set('v', '3d');
+        if (STATE.tab !== 'map') p.set('t', STATE.tab);
+        if (STATE.lens === 'flows') {
+            if (STATE.flowInto !== 'high') p.set('fi', STATE.flowInto);
+            if (STATE.flowShow !== 'corridors') p.set('fs', STATE.flowShow);
+            if (STATE.focusedIso && STATE.focusDir !== 'imp') p.set('fd', STATE.focusDir);
+        }
+        if (STATE.tab === 'race') {
+            if (STATE.raceWho !== 'suppliers') p.set('rw', STATE.raceWho);
+            if (STATE.raceOf !== 'high') p.set('ro', STATE.raceOf);
+        }
+        if (STATE.tab === 'compare' && STATE.bubble !== 'duty') p.set('b', STATE.bubble);
         history.replaceState(null, '', `#${p.toString()}`);
     },
 };
