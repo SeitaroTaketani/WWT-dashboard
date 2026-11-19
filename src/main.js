@@ -37,7 +37,9 @@ const App = {
             $('webgl-error').classList.remove('hidden');
             return;
         }
-        const firstVisit = !location.hash;      // read before the first update writes the view into the hash
+        // No hash = the story; #story=N = the story on chapter N (a chapter's shared link). Read before the first update writes the hash.
+        const storyAt = /^#story=(\d+)$/.exec(location.hash);
+        const firstVisit = !location.hash || !!storyAt;
         DeepLink.applyPreLoad(DeepLink.read());
         try {
             await Data.loadAll();
@@ -74,7 +76,8 @@ const App = {
         if (link.region && link.region !== 'Global') this._flyToRegion(link.region, false);
         if (link.focus && STATE.countries[link.focus]) this.focusCountry(link.focus);
         // First visit: the story. A link with a view in its hash goes straight to the explorer.
-        if (firstVisit) Story.open();
+        if (firstVisit) Story.open(storyAt ? +storyAt[1] : 0);
+        $('release').textContent = `Version ${CONFIG.release}`;
         $('loader').classList.add('hidden');
         window.__wwtReady = true;
         // The time line needs every year's totals: fetched once, after the first view is up
@@ -212,6 +215,7 @@ const App = {
             if (kind === 'link') { this._copyLink(); return; }     // the menu stays open to say it worked
             menu.classList.add('hidden');
             btn.setAttribute('aria-expanded', 'false');
+            if (kind === 'all') return;                            // a plain link to the data package (index.html)
             if (kind === 'flows') Csv.flows();
             else if (kind === 'png') downloadMapPNG();
             else Csv.countries();
@@ -346,6 +350,11 @@ const App = {
     _nodes() {
         const L = STATE.lens, stats = STATE.importerStats || {};
         const small = (iso) => STATE.countries[iso]?.sids || Map3D._isCage(iso);
+        if (L === 'story' && STATE.storyNodes === 'perPerson') {    // the story's equipment chapter: imports per person, one colour
+            return Object.keys(STATE.countries).filter(iso => STATE.countries[iso].pop >= VIEW3D.perPersonMinPop)
+                .map(iso => ({ iso, v: Data.perPerson(iso) })).filter(n => n.v > 0)
+                .map(n => ({ iso: n.iso, size: Math.min(n.v, VIEW3D.perPersonCap), color: CONFIG.arcRate.colors[2] }));
+        }
         if (L === 'story') {        // the story: duties paid, coloured by tariff
             return Object.entries(stats).filter(([, s]) => s.duty > 0).map(([iso, s]) => {
                 const t = STATE.tariffView[iso]?.value;
@@ -383,7 +392,10 @@ const App = {
             Map3D.setArcMidpoint(Data.worldEffectiveRate());
             Data.filterFlows();
             const lens = STATE.lens;
-            Map3D.setFlows(STATE.filteredFlows, this._nodes(), this._nodeLabelIsos(), { uniform: lens === 'tariffs' || lens === 'water' });
+            Map3D.setFlows(STATE.filteredFlows, this._nodes(), this._nodeLabelIsos(), {
+                uniform: lens === 'tariffs' || lens === 'water',
+                maxR: lens === 'story' && STATE.storyNodes === 'perPerson' ? VIEW3D.perPersonMaxRadius : VIEW3D.circleMaxRadius,
+            });
         }
         Map3D.refreshStates();
         this.renderLegend();
@@ -501,7 +513,8 @@ const App = {
         $('kpi-year').textContent = STATE.year;
         $('kpi-duty').textContent = fmtUSD(STATE.scopeDuty || 0);
         const nPayers = Object.values(STATE.importerStats || {}).filter(s => s.duty > 0).length;
-        $('kpi-duty-label').textContent = STATE.focusedIso ? 'duties paid on its imports' : `duties paid · ${nPayers} importer${nPayers === 1 ? '' : 's'}`;
+        // an estimate at MFN rates: an upper bound (preferences and duty exemptions are not counted)
+        $('kpi-duty-label').textContent = STATE.focusedIso ? 'est. duties on its imports (MFN)' : `est. duties (MFN) · ${nPayers} importer${nPayers === 1 ? '' : 's'}`;
         const high = Data.dutyHighNeed();
         $('kpi-duty-high').textContent = fmtUSD(high);
         $('kpi-duty-high-label').textContent = STATE.scopeDuty && !STATE.focusedIso ? `${Math.round(high / STATE.scopeDuty * 100)}% of it by the highest-need economies` : 'by the highest-need economies';
@@ -516,7 +529,7 @@ const App = {
             if (q.lowMedian > 0.05 && q.highMedian >= q.lowMedian) gapEl.textContent = `${(q.highMedian / q.lowMedian).toFixed(1)}×`;
             else if (q.highMedian < q.lowMedian) gapEl.textContent = 'reversed';   // e.g. the Americas: honest, not hidden
             else gapEl.textContent = q.highMedian > 0.05 ? 'higher' : '—';
-            gapEl.title = `Highest-need quarter median ${fmtPct(q.highMedian)} vs lowest-need quarter ${fmtPct(q.lowMedian)} (${q.n} economies)`;
+            gapEl.title = `Highest-need quarter median ${fmtPct(q.highMedian)} vs lowest-need quarter ${fmtPct(q.lowMedian)} (${q.n} economies${q.nEU ? `; the ${q.nEU} EU members count once` : ''})`;
         } else {
             [hi, lo, gapEl].forEach(el => { el.textContent = '—'; });
         }
@@ -670,6 +683,6 @@ window.addEventListener('hashchange', () => location.reload());
 
 window.App = App;
 window.Map3D = Map3D;   // exposed for QA scripts
-window.__Data = Data; window.__STATE = STATE; window.__Timeline = Timeline; window.__Story = Story;
+window.__Data = Data; window.__STATE = STATE; window.__Timeline = Timeline; window.__Story = Story; window.__TARIFF_SCALE = TARIFF_SCALE;
 window.__Views = VIEWS;
 App.init();

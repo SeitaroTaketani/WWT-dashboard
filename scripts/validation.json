@@ -134,13 +134,126 @@
     "NGA": 6.41
   },
   "need_quartile_median_tariff": [
-    1.23,
-    2.18,
-    3.11,
-    6.4
+    2.68,
+    2.51,
+    3.57,
+    6.41
   ],
-  "need_tariff_spearman": 0.513,
-  "need_tariff_n": 135,
+  "need_tariff_spearman": 0.427,
+  "need_tariff_n": 109,
+  "tariff_gap_sensitivity": {
+    "eu_once": {
+      "n": 109,
+      "quartile_median_tariff": [
+        2.68,
+        2.51,
+        3.57,
+        6.41
+      ],
+      "gap": 2.39,
+      "spearman": 0.427
+    },
+    "eu_members_separately": {
+      "n": 135,
+      "quartile_median_tariff": [
+        1.23,
+        2.18,
+        3.11,
+        6.4
+      ],
+      "gap": 5.2,
+      "spearman": 0.513
+    },
+    "tariff_year_2020_on": {
+      "n": 101,
+      "quartile_median_tariff": [
+        2.68,
+        2.36,
+        3.42,
+        6.41
+      ],
+      "gap": 2.39,
+      "spearman": 0.457
+    },
+    "without_monitoring_control": {
+      "n": 109,
+      "quartile_median_tariff": [
+        3.14,
+        2.9,
+        4.21,
+        7.25
+      ],
+      "gap": 2.31,
+      "spearman": 0.37
+    },
+    "filtration_aeration_process": {
+      "n": 109,
+      "quartile_median_tariff": [
+        2.91,
+        3.45,
+        4.49,
+        7.86
+      ],
+      "gap": 2.7,
+      "spearman": 0.422
+    },
+    "parts_only": {
+      "n": 109,
+      "quartile_median_tariff": [
+        2.66,
+        3.33,
+        3.83,
+        6.67
+      ],
+      "gap": 2.51,
+      "spearman": 0.379
+    },
+    "machines_only": {
+      "n": 107,
+      "quartile_median_tariff": [
+        4.0,
+        2.83,
+        4.34,
+        7.4
+      ],
+      "gap": 1.85,
+      "spearman": 0.29
+    }
+  },
+  "people_without_2024": {
+    "economies": 158,
+    "total": 1976099990,
+    "high_need": 1160156201,
+    "with_tariff": 1946763377,
+    "above_median_tariff": 1355026110,
+    "median_tariff_eu_once": 4.03,
+    "high_need_high_tariff": 928180567,
+    "ldc": 600501318
+  },
+  "imports_per_person_2024": {
+    "best_access": {
+      "median": 133.411,
+      "n": 18
+    },
+    "world": {
+      "median": 21.65,
+      "n": 197
+    },
+    "high_need": {
+      "median": 5.571,
+      "n": 40
+    },
+    "ldc": {
+      "median": 2.77,
+      "n": 43
+    },
+    "growth_since_2010": {
+      "world": 1.94,
+      "high_need": 2.593,
+      "high_need_without_top2": 1.642,
+      "high_need_top2_share": 0.798
+    }
+  },
   "duty_2024_MFN": {
     "total": 6660228306,
     "high_need_importers": 870831777,
@@ -150,5 +263,11 @@
     "total": 4574418386,
     "high_need_importers": 537645397,
     "q3_need": 52.17
+  },
+  "download": {
+    "release": "1.0 (November 2026)",
+    "economies": 243,
+    "tariff_rows": 3032,
+    "zip_kb": 23
   }
 }

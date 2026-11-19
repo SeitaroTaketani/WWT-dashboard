@@ -9,6 +9,12 @@ const getJSON = async (url) => {
 
 // HS lines that are parts of the machines of their group (pumps, compressors, filters, instruments)
 export const PART_CODES = new Set(['841391', '841490', '842199', '902790']);
+// The story's spare-parts chapter: the parts of pumps, of compressors and fans, and of filters, against those machines
+// (product keys 'parts' and 'machines'; scripts/process_wwt.py checks the same sets)
+export const SETS = {
+    parts: { codes: ['841391', '841490', '842199'], label: 'Spare parts of pumps, compressors and filters' },
+    machines: { codes: ['841350', '841370', '841440', '841480', '842121'], label: 'Pumps, compressors and filters' },
+};
 
 export const Data = {
     async loadAll() {
@@ -63,6 +69,7 @@ export const Data = {
     productIndices(product = STATE.product) {
         const { hs, groups } = STATE.products;
         if (product === 'all') return hs.map((_, i) => i);
+        if (SETS[product]) return SETS[product].codes.map(c => hs.indexOf(c));
         const g = groups.find(x => x.id === product);
         if (g) return g.codes.map(c => hs.indexOf(c));
         const i = hs.indexOf(product);
@@ -72,6 +79,7 @@ export const Data = {
     productLabel(product = STATE.product) {
         const { hs, groups, desc } = STATE.products;
         if (product === 'all') return 'All 16 water treatment goods';
+        if (SETS[product]) return `${SETS[product].label} (${SETS[product].codes.length} HS codes)`;
         const g = groups.find(x => x.id === product);
         if (g) return `${g.label} (${g.codes.length} HS codes)`;
         const i = hs.indexOf(product);
@@ -99,11 +107,70 @@ export const Data = {
             if (t) view[iso] = t;
         }
         STATE.tariffView = view;
-        TARIFF_SCALE.set(d3.median(Object.values(view), t => t.value));   // colour centre = median economy
+        // colour centre = the median economy, the EU counted once (see units)
+        TARIFF_SCALE.set(d3.median(this.units(Object.entries(view).map(([iso, t]) => ({ iso, tariff: t.value }))), u => u.tariff));
         return view;
     },
 
+    // Comparisons across economies (medians, need quarters, the story's scatter) count the EU once: its 27 members apply
+    // one common external tariff, so counting them one by one would put 27 identical rates in the best-access quarter.
+    // `entries` = [{iso, tariff, need?}]; EU members are replaced by one entry 'EU': tariff = the members' mean (they are
+    // identical), need = the share of the EU population without safely managed drinking water, `rep` = a member whose
+    // tariff record stands for the EU. Must match scripts/process_wwt.py (unit_pts).
+    units(entries) {
+        const out = [], eu = [];
+        for (const e of entries) (STATE.countries[e.iso]?.eu ? eu : out).push(e);
+        if (!eu.length) return out;
+        const weighed = eu.filter(e => e.need != null && STATE.countries[e.iso].pop);
+        const popSum = d3.sum(weighed, e => STATE.countries[e.iso].pop);
+        out.push({
+            iso: 'EU', eu: true, members: eu.map(e => e.iso), rep: eu[0].iso,
+            tariff: d3.mean(eu, e => e.tariff),
+            need: 'need' in eu[0] ? (popSum ? d3.sum(weighed, e => e.need * STATE.countries[e.iso].pop) / popSum : null) : undefined,
+        });
+        return out;
+    },
+
+    unitName(u) { return u.iso === 'EU' ? `European Union (${u.members.length} members, one common tariff)` : this.name(u.iso); },
+
     needOf(iso) { return STATE.water[iso]?.without ?? null; },
+
+    // People without safely managed drinking water: 2024 population (UN WPP) × the latest JMP share; null if either is missing
+    peopleWithout(iso) {
+        const w = STATE.water[iso], pop = STATE.countries[iso]?.pop;
+        return w && pop ? pop * w.without / 100 : null;
+    },
+    peopleWithoutSum(isos) { return d3.sum(isos, iso => this.peopleWithout(iso) ?? 0); },
+
+    // Imports of the 16 goods from all partners in one year (trend.json); null until it has loaded
+    importsOf(iso, year = CONFIG.defaultYear) {
+        const rec = STATE.trend?.[iso];
+        if (!STATE.trend) return null;
+        if (!rec) return 0;
+        const n = STATE.products.hs.length, yi = CONFIG.years.indexOf(year);
+        let v = 0;
+        for (let k = 0; k < n; k++) v += rec[0][yi * n + k];
+        return v;
+    },
+    // Imports per person (latest year ÷ UN population 2024); null without both. An economy whose trade is recorded under a
+    // partner's (a territory, a customs union with a neighbour) reports no imports of its own and is left out.
+    perPerson(iso) {
+        const pop = STATE.countries[iso]?.pop, v = this.importsOf(iso);
+        return pop && v > 0 ? v / pop : null;
+    },
+    // The median economy's imports per person across a group, the EU's members in the group counted as one (their imports ÷
+    // their population), as in every comparison across economies. Must match scripts/process_wwt.py (imports_per_person_2024).
+    perPersonMedian(isos) {
+        const vals = [];
+        let ev = 0, ep = 0;
+        for (const iso of isos) {
+            const pop = STATE.countries[iso]?.pop, v = this.importsOf(iso);
+            if (!pop || !(v > 0)) continue;
+            if (STATE.countries[iso].eu) { ev += v; ep += pop; } else vals.push(v / pop);
+        }
+        if (ep) vals.push(ev / ep);
+        return vals.length ? { median: d3.median(vals), n: vals.length } : null;
+    },
 
     dev(iso) { return STATE.countries[iso]?.dev || 'south'; },
     region(iso) { return STATE.countries[iso]?.region || 'Other'; },
@@ -371,7 +438,7 @@ export const Data = {
             group: g,
             rows: g.codes.map(code => {
                 const k = hs.indexOf(code);
-                const cells = [0, 1, 2, 3].map(b => d3.median(q.pts.filter(p => bin(p.need) === b), p => STATE.tariffs[p.iso]?.MFN?.r[k] ?? undefined));
+                const cells = [0, 1, 2, 3].map(b => d3.median(q.pts.filter(p => bin(p.need) === b), p => STATE.tariffs[p.rep || p.iso]?.MFN?.r[k] ?? undefined));
                 return { code, k, part: PART_CODES.has(code), cells };
             }),
         }));
@@ -399,6 +466,7 @@ export const Data = {
         const sorted = (k) => pts.map(p => p[k]).sort(d3.ascending);
         return {
             pts, n: pts.length,
+            units: this.units(pts).filter(u => u.need != null),   // the same economies, the EU as one (the story's scatter)
             needHigh: this.highNeedThreshold(),
             needLow: d3.quantile(sorted('need'), 0.25),
             tariffHigh: TARIFF_SCALE.median,
@@ -407,20 +475,24 @@ export const Data = {
         };
     },
 
-    // ── The core message: tariffs by need quartile ───────────────────────
-    needTariffQuartiles() {
-        const pts = [];
-        for (const [iso, t] of Object.entries(STATE.tariffView)) {
+    // ── The core message: tariffs by need quartile (economies with both figures, the EU counted once) ──
+    // For the selected goods, or for `product` (e.g. the story's 'parts' and 'machines') without changing the view
+    needTariffQuartiles(product = null) {
+        const idx = product && this.productIndices(product);
+        const all = [];
+        for (const iso of Object.keys(product ? STATE.tariffs : STATE.tariffView)) {
             const need = this.needOf(iso);
-            if (need == null || !this.inScope(iso)) continue;
-            pts.push({ iso, need, tariff: t.value });
+            const t = product ? this.tariffFor(iso, 'MFN', idx) : STATE.tariffView[iso];
+            if (need == null || !t || !this.inScope(iso)) continue;
+            all.push({ iso, need, tariff: t.value });
         }
+        const pts = this.units(all).filter(u => u.need != null);
         if (pts.length < 8) return null;
         const needs = pts.map(p => p.need).sort(d3.ascending);
         const q1 = d3.quantileSorted(needs, 0.25), q3 = d3.quantileSorted(needs, 0.75);
         const low = pts.filter(p => p.need <= q1), high = pts.filter(p => p.need >= q3);
         return {
-            n: pts.length,
+            n: pts.length, nEU: pts.find(p => p.eu)?.members.length || 0,
             lowMedian: d3.median(low, p => p.tariff),
             highMedian: d3.median(high, p => p.tariff),
             q1, q3, pts,

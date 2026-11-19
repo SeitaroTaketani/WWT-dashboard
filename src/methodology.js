@@ -1,3 +1,5 @@
+import { CONFIG } from './config.js';
+
 export const METHODOLOGY_HTML = `
 <section class="method-section">
     <h3 class="method-section-title">What the explorer shows</h3>
@@ -11,6 +13,22 @@ export const METHODOLOGY_HTML = `
         <dt>Safe water</dt><dd>The share of the population without safely managed drinking water. Hatched: no WHO/UNICEF estimate.</dd>
     </dl>
     <p class="method-note">The other views: <strong>Over time</strong> (who supplies and who buys, year by year) and <strong>Compare</strong> (need against tariff, one bubble per economy). The profile on the right shows the world or region in scope, or the selected economy.</p>
+</section>
+
+<section class="method-section">
+    <h3 class="method-section-title">Terms</h3>
+    <dl class="method-dl">
+        <dt>MFN tariff</dt><dd>Most-favoured-nation tariff: the rate an economy applies to imports from all WTO members, before any preferential agreement.
+        Here, the simple average over the 16 HS codes of each code's simple-average rate (WITS/TRAINS, latest year).</dd>
+        <dt>HS code</dt><dd>Harmonized System: the international classification of traded goods; six digits identify a product (for example 842121, machinery for filtering or purifying water).</dd>
+        <dt>Safely managed drinking water</dt><dd>Water from an improved source on the premises, available when needed and free from contamination (SDG indicator 6.1.1, WHO/UNICEF JMP).</dd>
+        <dt>Economy</dt><dd>A country or territory with its own trade and tariff statistics, as in UNCTAD's statistics. The EU's members are economies; in comparisons across economies the EU counts once.</dd>
+        <dt>Highest-need economies</dt><dd>The quarter of the 158 economies with a JMP estimate where the share without safely managed drinking water is highest (at least 52%, so most people go without).</dd>
+        <dt>Least developed countries</dt><dd>The UN group of low-income economies facing severe structural impediments to sustainable development (LDCs).</dd>
+        <dt>Estimated duties</dt><dd>Trade value × the importer's MFN rate on each product: an upper bound of what is collected, since tariff preferences and duty exemptions are not counted.</dd>
+        <dt>Mirror data</dt><dd>Trade known only from the partner's report (the exporter's, for imports).</dd>
+        <dt>Imports per person</dt><dd>An economy's imports of the 16 goods from all partners in ${CONFIG.defaultYear} ÷ its population (UN World Population Prospects 2024). For a group, the median economy, the EU's members counted as one; economies whose trade is recorded under a partner's are left out.</dd>
+    </dl>
 </section>
 
 <section class="method-section">
@@ -35,7 +53,9 @@ export const METHODOLOGY_HTML = `
         <dt>Mirror data</dt>
         <dd>For each exporter–importer–product–year, the value reported by the importer is used. Where the importer does not report,
         the value reported by the exporter is used. About 97% of the value comes from importer reports.
-        Many least developed countries report incompletely, so mirror data give them better coverage.</dd>
+        Many least developed countries report incompletely, so mirror data give them better coverage: for 2024, most of them have not
+        reported yet, and their imports are known only from their suppliers' reports (valued FOB, without freight and insurance, so their
+        duties are, if anything, slightly underestimated). The profile of an economy says when this applies.</dd>
         <dt>Direction</dt>
         <dd>Arcs are gross, directed flows from exporter to importer. They are not netted, because the tariff applies to gross imports.
         Arcs bend clockwise, so flows in opposite directions between the same pair do not overlap.</dd>
@@ -73,7 +93,9 @@ export const METHODOLOGY_HTML = `
         The rate is the importer's MFN rate for that HS code (latest year). Where one HS rate is missing, the importer's mean rate is used.</dd>
         <dt>Preferences</dt>
         <dd>Trade within the European Union is treated as duty-free (customs union). Other bilateral preferences are not modelled.
-        MFN therefore gives an upper-bound estimate of the duties actually collected.</dd>
+        MFN therefore gives an upper-bound estimate of the duties actually collected. Treating trade inside other customs unions (SACU, EAC, ECOWAS,
+        CEMAC, GCC, EAEU, Mercosur, the Andean Community) as duty-free too would lower the 2024 total by less than 1% (0.1% for the highest-need
+        economies): the gap to the duties actually collected comes mainly from free trade agreements and duty exemptions.</dd>
         <dt>Interpretation</dt>
         <dd>A static, first-order estimate of the extra cost on water treatment equipment. It does not account for exemptions for public utilities or donor projects, for smuggling, or for imports that the tariff prevents.</dd>
         <dt>Arc encoding</dt>
@@ -101,6 +123,9 @@ export const METHODOLOGY_HTML = `
         <dd>100 minus the share of the population using safely managed drinking-water services (SDG 6.1.1), national total, latest year (mostly 2024). "Safely managed" means an improved source located on premises, available when needed and free from faecal and priority chemical contamination; the remainder ("without") therefore also includes people who have a basic or limited service, unimproved sources or surface water.</dd>
         <dt>Source</dt>
         <dd>WHO/UNICEF Joint Monitoring Programme (JMP). Hatched land (grey diagonal lines) means no JMP estimate is available (e.g. China, Kenya, Australia). It is deliberately not a colour, so it cannot be mistaken for a low share.</dd>
+        <dt>People</dt>
+        <dd>People without safely managed drinking water = the 2024 population (UN World Population Prospects 2024, medium variant) × the JMP share above.
+        Only the 158 economies with a JMP estimate can be counted, so totals (about 2.0 billion) are a floor: the JMP's own global estimate also covers the economies without one.</dd>
     </dl>
 </section>
 
@@ -138,8 +163,25 @@ export const METHODOLOGY_HTML = `
     <h3 class="method-section-title">Need vs tariff indicator (KPI bar)</h3>
     <p class="method-note">Economies with both a tariff and a water-access estimate are split into quarters by the share of the population
     without safely managed drinking water. The KPI bar compares the median tariff of the highest-need quarter with that of the lowest-need quarter,
-    for the selected goods, tariff measure and region. Globally, for all 16 goods (MFN), the medians rise steadily across the quarters (about 1.2%, 2.2%, 3.1% and 6.4%);
-    the Spearman rank correlation is about 0.5 (135 economies).</p>
+    for the selected goods, tariff measure and region.</p>
+    <p class="method-note"><strong>The European Union counts once.</strong> Its 27 members apply one common external tariff (1.23% on these goods).
+    Counted one by one, they would fill 19 of the 34 places in the best-access quarter with the same rate and set its median. In every comparison
+    across economies (the quarters, the median economy that centres the colour scale, the story's scatter) the EU is therefore one economy, with the
+    share of the EU population without safely managed drinking water. Globally, for all 16 goods (MFN), the quarter medians are 2.7%, 2.5%, 3.6% and
+    6.4% (109 economies, Spearman rank correlation 0.43).</p>
+    <table class="method-table">
+        <thead><tr><th>How the gap is counted</th><th>Economies</th><th>Least access</th><th>Best access</th><th>Ratio</th></tr></thead>
+        <tbody>
+            <tr><td>EU once, 16 goods (the dashboard)</td><td>109</td><td>6.4%</td><td>2.7%</td><td>2.4×</td></tr>
+            <tr><td>EU members one by one</td><td>135</td><td>6.4%</td><td>1.2%</td><td>5.2×</td></tr>
+            <tr><td>EU once, tariff year 2020 or later</td><td>101</td><td>6.4%</td><td>2.7%</td><td>2.4×</td></tr>
+            <tr><td>EU once, without monitoring &amp; control (10 goods)</td><td>109</td><td>7.3%</td><td>3.1%</td><td>2.3×</td></tr>
+            <tr><td>EU once, filtration, aeration and process (7 goods)</td><td>109</td><td>7.9%</td><td>2.9%</td><td>2.7×</td></tr>
+            <tr><td>EU once, spare parts only (3 goods)</td><td>109</td><td>6.7%</td><td>2.7%</td><td>2.5×</td></tr>
+        </tbody>
+    </table>
+    <p class="method-note">The direction holds however the gap is counted; its size depends mostly on how the EU is counted. Figures are checked against
+    the pipeline (<code>scripts/validation.json</code>, <code>tariff_gap_sensitivity</code>).</p>
 </section>
 
 <section class="method-section">
@@ -149,7 +191,18 @@ export const METHODOLOGY_HTML = `
 </section>
 
 <section class="method-section method-section-last">
+    <h3 class="method-section-title">Version and data</h3>
+    <dl class="method-dl">
+        <dt>Version</dt><dd>${CONFIG.release}</dd>
+        <dt>Data</dt><dd>UN Comtrade, 2010–2024 (16 HS codes); WITS/TRAINS MFN tariffs, latest year per economy (2023 for most);
+        WHO/UNICEF JMP, latest year per economy (WHO data of 22 January 2026); UN World Population Prospects 2024, medium variant, 2024.</dd>
+        <dt>Download</dt><dd>The <a href="${CONFIG.download}" download>data package (ZIP)</a>: every economy (need, people, tariff, imports, estimated duties,
+        mirror share) and every MFN rate by HS code, with a data dictionary. Bilateral trade is UN Comtrade's: Export → Trade flows (CSV) gives the corridors of any view.</dd>
+    </dl>
+</section>
+
+<section class="method-section">
     <h3 class="method-section-title">How to cite</h3>
-    <p class="method-cite">UNCTAD (2026). <em>Wastewater Treatment Technology: Trade &amp; Tariff Monitor.</em> United Nations Conference on Trade and Development, Geneva.</p>
+    <p class="method-cite">UNCTAD (2026). <em>Wastewater Treatment Technology: Trade &amp; Tariff Monitor.</em> UN Trade and Development (UNCTAD), Geneva. Version ${CONFIG.release}.</p>
 </section>
 `;

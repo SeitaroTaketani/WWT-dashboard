@@ -5,12 +5,14 @@ Inputs  (all inside this repository, see data/raw/README.md):
   data/raw/comtrade_wwt.csv.gz                  bilateral trade, 16 HS6 codes, 2010-2024 (scripts/extract_comtrade.py)
   data/raw/wits_tariffs_wwt.csv                 WITS tariffs (MFN / AHS / BND), latest year per reporter
   data/raw/who_unicef_jmp_drinking_water.csv    WHO/UNICEF JMP, % using safely managed drinking water
+  data/raw/wpp2024_population.csv               UN World Population Prospects 2024, total population (scripts/extract_wpp.py)
+  data/raw/un_m49_names.csv                     official UN names, UNSD M49 standard (scripts/extract_m49.py)
   data/raw/meta.json                            ISO3 names + label coordinates
   public/data/country_classification.json       UNCTAD regions & development status (also read by the app)
   public/assets/worldmap-economies-4326.topo.json  UN map (wall geometry; also drawn by the app)
 
 Outputs (public/data/):
-  countries.json  {iso3: {m49, name, coords, region, dev, ldc, sids}}
+  countries.json  {iso3: {m49, name, coords, region, dev, ldc, sids, eu, pop}}  (pop = 2024 population, people; absent if WPP has none)
   products.json   HS codes, descriptions, technology groups
   tariffs.json    {iso3: {MFN: {year, r: [16 rates|null]}, AHS: {...}}}
   water.json      {iso3: {without, urban, rural, year}}
@@ -18,8 +20,9 @@ Outputs (public/data/):
   trend.json      {iso3: [imports, exports]} totals over all partners, flat year-major [year_index*16 + hs_index]
                   (lets the country panel draw its 2010-2024 trend without loading every flows/YYYY.json)
   walls.json      {iso3: [[x,y,...flat ring in Equal Earth unit coords], ...]}
-  validation.json summary figures checked by scripts/validate.py
+  scripts/validation.json  summary figures, checked against the app by qa/interact.mjs
 """
+import csv
 import json
 import math
 import os
@@ -84,13 +87,10 @@ def tidy_name(n):
     return n.replace(' Isds', ' Islands').replace('Br. ', 'British ')
 
 
-def short_name(n):
-    # Map labels: drop the parenthetical part ("Iran (Islamic Republic of)" -> "Iran")
-    s = n.split(' (')[0]
-    return {'Dem. Rep. of the Congo': 'DR Congo', 'China, Taiwan Province of': 'Taiwan Province of China',
-            'China, Hong Kong SAR': 'Hong Kong SAR', 'China, Macao SAR': 'Macao SAR',
-            "Lao People's Dem. Rep.": 'Lao PDR', "Dem. People's Rep. of Korea": 'DPR Korea',
-            'United Republic of Tanzania': 'Tanzania', 'Central African Republic': 'Central African Rep.'}.get(s, s)
+def un_names():
+    """Official UN names (UNSD M49 standard, English) by ISO3: data/raw/un_m49_names.csv (scripts/extract_m49.py)."""
+    with open(os.path.join(RAW, 'un_m49_names.csv'), encoding='utf-8') as f:
+        return {r['ISO3']: r['Name'] for r in csv.DictReader(f)}
 
 
 def load_json(p):
@@ -146,6 +146,11 @@ def main():
     m = m[m.v > 0]
     report['trade_rows'] = int(len(m))
     report['share_importer_reported'] = round(float((m.v * m.src).sum() / m.v.sum()), 4)
+    # Per importer, latest year: the share of its imports known only from the exporters' reports (mirror, FOB).
+    # High where an economy reports little to Comtrade, so its figures are less certain (the profile says so).
+    ml = m[m.year == str(YEARS[-1])]
+    ml = ml.assign(mv=ml.v.where(~ml.src, 0)).groupby('imp')[['v', 'mv']].sum()
+    mirror = {iso: round(float(r.mv / r.v), 3) for iso, r in ml.iterrows() if r.v > 0}
 
     active = set(m.exp) | set(m.imp)
     flow_sizes = {}
@@ -209,26 +214,36 @@ def main():
     dump('water.json', water)
     report['water_countries'] = len(water)
 
+    # ── Population (UN WPP 2024, medium variant): people, for "people without safely managed drinking water" ──
+    wpp = pd.read_csv(os.path.join(RAW, 'wpp2024_population.csv'))
+    pop = {r.ISO3: int(round(r.PopTotal * 1000)) for r in wpp[wpp.Year == YEARS[-1]].itertuples()}
+
     # ── Countries ────────────────────────────────────────────────────────────
     countries = {}
     all_iso = active | set(tariffs) | set(water) | set(cls['countries'])
+    official = un_names()
     for iso in sorted(all_iso):
         c = cls['countries'].get(iso, {})
         regs = c.get('regions', [])
         top = next((region_names[r] for r in regs if r in ('5100', '5200', '5300', '5400', '5500')), None)
         sids, ldc_flag = sids_flags.get(iso, (False, False))
-        # UNCTAD official names first (classification), then Comtrade-style meta names, tidied
-        name = c.get('name') or (meta.get(iso) or {}).get('name')
+        # The official UN name (M49) first; else UNCTAD's classification (e.g. "China, Taiwan Province of"), then
+        # Comtrade-style meta names, tidied. Labels on the map use the same official name: no informal short forms.
+        name = official.get(iso) or c.get('name') or (meta.get(iso) or {}).get('name')
         if not name:
             pc = pycountry.countries.get(alpha_3=iso)
             name = pc.name if pc else iso
         name = tidy_name(name)
         countries[iso] = {
-            'm49': iso3_to_m49(iso), 'name': name, 'short': short_name(name),
+            'm49': iso3_to_m49(iso), 'name': name, 'short': name,
             'coords': (meta.get(iso) or {}).get('coords'),
             'region': top, 'dev': 'north' if iso in developed else 'south',
             'ldc': iso in ldcs or ldc_flag, 'sids': sids, 'eu': iso in eu_members,
         }
+        if iso in pop:
+            countries[iso]['pop'] = pop[iso]
+        if iso in mirror:
+            countries[iso]['mirror'] = mirror[iso]
     dump('countries.json', countries)
     report['countries'] = len(countries)
     report['countries_missing_coords'] = [k for k, v in countries.items() if not v['coords'] and k in active]
@@ -251,22 +266,123 @@ def main():
     report['countries_missing_coords'] = [k for k, v in countries.items() if not v['coords'] and k in active]
     report['walls'] = wall_report
 
-    # ── Checks used by validate.py ───────────────────────────────────────────
+    # ── Checks (validation.json, read by qa/interact.mjs) ────────────────────
     def avg(iso, dt='MFN'):
         r = [x for x in tariffs.get(iso, {}).get(dt, {}).get('r', []) if x is not None]
         return round(sum(r) / len(r), 2) if r else None
     report['spot_mfn_avg'] = {k: avg(k) for k in ('ETH', 'COD', 'BHS', 'DEU', 'USA', 'CHN', 'KEN', 'NGA')}
-    both = [(water[k]['without'], avg(k)) for k in water if avg(k) is not None]
-    df = pd.DataFrame(both, columns=['without', 'tariff'])
-    df['q'] = pd.qcut(df.without, 4, labels=False)
-    report['need_quartile_median_tariff'] = df.groupby('q').tariff.median().round(2).tolist()
-    report['need_tariff_spearman'] = round(float(df.corr(method='spearman').iloc[0, 1]), 3)
-    report['need_tariff_n'] = int(len(df))
+
+    # Comparisons across economies count the EU once (must match src/data.js Data.units): its 27 members apply one
+    # common external tariff. The EU's tariff = the mean of its members' averages (they are identical); its need = the
+    # population-weighted share of the EU population without safely managed drinking water.
+    def unit_pts(avg_of, keep=lambda k: True):
+        pts, eu_t, eu_w = [], [], []
+        for k in water:
+            a = avg_of(k)
+            if a is None or not keep(k):
+                continue
+            if k in eu_members:
+                eu_t.append(a)
+                if k in pop:
+                    eu_w.append((pop[k], water[k]['without']))
+            else:
+                pts.append((water[k]['without'], a))
+        if eu_t and eu_w:
+            pts.append((sum(p * w for p, w in eu_w) / sum(p for p, _ in eu_w), sum(eu_t) / len(eu_t)))
+        return pts
+
+    def gap_stats(pts):
+        df = pd.DataFrame(pts, columns=['without', 'tariff'])
+        df['q'] = pd.qcut(df.without, 4, labels=False)
+        q = df.groupby('q').tariff.median().round(2).tolist()
+        return {'n': int(len(df)), 'quartile_median_tariff': q, 'gap': round(q[3] / q[0], 2),
+                'spearman': round(float(df[['without', 'tariff']].corr(method='spearman').iloc[0, 1]), 3)}
+
+    base = gap_stats(unit_pts(avg))
+    report['need_quartile_median_tariff'] = base['quartile_median_tariff']
+    report['need_tariff_spearman'] = base['spearman']
+    report['need_tariff_n'] = base['n']
+
+    # How much the headline gap depends on the counting and on the goods (docs/METHODOLOGY.md, section 5)
+    def avg_on(codes):
+        ix = [HS_IDX[c] for c in codes]
+        def f(iso):
+            r = tariffs.get(iso, {}).get('MFN', {}).get('r')
+            v = [r[i] for i in ix if r and r[i] is not None]
+            return round(sum(v) / len(v), 2) if v else None
+        return f
+    codes = dict((gid, c) for gid, _, c in GROUPS)
+    eu27 = [(water[k]['without'], avg(k)) for k in water if avg(k) is not None]
+    report['tariff_gap_sensitivity'] = {
+        'eu_once': base,
+        'eu_members_separately': gap_stats(eu27),
+        'tariff_year_2020_on': gap_stats(unit_pts(avg, lambda k: tariffs[k]['MFN']['year'] >= 2020)),
+        'without_monitoring_control': gap_stats(unit_pts(avg_on([c for c in HS if c not in codes['monitoring']]))),
+        'filtration_aeration_process': gap_stats(unit_pts(avg_on(codes['filtration'] + codes['aeration'] + codes['process']))),
+        # the story's spare-parts chapter: the parts of pumps, compressors and fans, and filters, against those machines
+        # (src/data.js SETS)
+        'parts_only': gap_stats(unit_pts(avg_on(['841391', '841490', '842199']))),
+        'machines_only': gap_stats(unit_pts(avg_on(['841350', '841370', '841440', '841480', '842121']))),
+    }
+
+    # People without safely managed drinking water (2024 population × the latest JMP share), in the economies with both
+    import numpy as np
+    without = {k: pop[k] * w['without'] / 100 for k, w in water.items() if k in pop}
+    q3 = float(np.quantile([w['without'] for w in water.values()], 0.75))
+    eu_avgs = [avg(k) for k in eu_members if avg(k) is not None]
+    units_t = [avg(k) for k in tariffs if avg(k) is not None and k not in eu_members] + ([sum(eu_avgs) / len(eu_avgs)] if eu_avgs else [])
+    med = float(np.median(units_t))
+    with_t = [k for k in without if avg(k) is not None]
+    above = [k for k in with_t if avg(k) > med]
+    report['people_without_2024'] = {
+        'economies': len(without), 'total': round(sum(without.values())),
+        'high_need': round(sum(v for k, v in without.items() if water[k]['without'] >= q3)),
+        'with_tariff': round(sum(without[k] for k in with_t)), 'above_median_tariff': round(sum(without[k] for k in above)),
+        'median_tariff_eu_once': round(med, 2),
+        'high_need_high_tariff': round(sum(without[k] for k in above if water[k]['without'] >= q3)),
+        'ldc': round(sum(v for k, v in without.items() if countries[k]['ldc'])),
+    }
+
+    # Imports per person (the story's equipment chapter; must match src/data.js perPersonMedian): imports of the 16 goods
+    # from all partners in the latest year ÷ UN population. An economy whose trade is recorded under a partner's reports no
+    # imports and is left out. The median across a group, the EU's members in the group counted as one (their imports ÷
+    # their population). Groups: the best-access and highest-need quarters (all economies with a JMP estimate), every economy
+    # with trade, the LDCs. Growth: imports in the latest year ÷ the first, with the two largest importers' share disclosed.
+    def imports(iso, yi):
+        r = trend.get(iso)
+        return sum(r[0][yi * len(HS):(yi + 1) * len(HS)]) if r else 0
+    yl = len(YEARS) - 1
+
+    def pp_median(isos):
+        vals, ev, ep = [], 0.0, 0
+        for k in isos:
+            v = imports(k, yl)
+            if k not in pop or v <= 0:
+                continue
+            if k in eu_members:
+                ev += v; ep += pop[k]
+            else:
+                vals.append(v / pop[k])
+        if ep:
+            vals.append(ev / ep)
+        return {'median': round(float(np.median(vals)), 3), 'n': len(vals)}
+    q1 = float(np.quantile([w['without'] for w in water.values()], 0.25))
+    best = [k for k in water if water[k]['without'] <= q1]
+    high_need = [k for k in water if water[k]['without'] >= q3]
+    big = sorted(high_need, key=lambda k: -imports(k, yl))
+    def grow(isos):
+        return round(sum(imports(k, yl) for k in isos) / sum(imports(k, 0) for k in isos), 3)
+    report['imports_per_person_2024'] = {
+        'best_access': pp_median(best), 'world': pp_median(trend), 'high_need': pp_median(high_need),
+        'ldc': pp_median([k for k in countries if countries[k]['ldc']]),
+        'growth_since_2010': {
+            'world': grow(trend), 'high_need': grow(high_need), 'high_need_without_top2': grow(big[2:]),
+            'high_need_top2_share': round(sum(imports(k, yl) for k in big[:2]) / sum(imports(k, yl) for k in high_need), 3),
+        },
+    }
 
     # Estimated duty burden (must match src/data.js Data.dutyOn / rateVector): sum over HS of value x rate/100,
     # missing HS rate -> the economy's mean available rate; intra-EU trade = 0 (customs union).
-    import numpy as np
-    q3 = float(np.quantile([w['without'] for w in water.values()], 0.75))
     for dt in ('MFN', 'AHS'):
         rates = {}
         for iso, rec in tariffs.items():
@@ -277,17 +393,107 @@ def main():
                     rates[iso] = [x if x is not None else m for x in r]
         flows24 = json.load(open(os.path.join(OUT, 'flows', '2024.json'), encoding='utf-8'))
         tot = high = 0.0
+        by_imp = {}
         for e, i, vals in flows24:
-            if i not in rates or (e in eu_members and i in eu_members):
+            if i not in rates:
                 continue
-            d = sum(v * r / 100 for v, r in zip(vals, rates[i]))
+            d = 0.0 if (e in eu_members and i in eu_members) else sum(v * r / 100 for v, r in zip(vals, rates[i]))
+            by_imp[i] = by_imp.get(i, 0.0) + d
             tot += d
             if water.get(i, {}).get('without', -1) >= q3:
                 high += d
         report[f'duty_2024_{dt}'] = {'total': round(tot), 'high_need_importers': round(high), 'q3_need': round(q3, 2)}
+        if dt == 'MFN':
+            duty_mfn = by_imp
+
+    report['download'] = write_download(countries, tariffs, water, trend, duty_mfn)
     with open(os.path.join(HERE, 'validation.json'), 'w', encoding='utf-8') as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
     print(json.dumps({k: v for k, v in report.items() if k not in ('flow_file_kb', 'world_total_by_year')}, indent=1))
+
+
+# ── Download package (Export → All data): public/data/download/wwt-dashboard-data.zip ─────────
+# The figures behind the dashboard, per economy and per HS code, with a data dictionary. Bilateral trade is not
+# repackaged (it is UN Comtrade's; the explorer exports the corridors of any view). Byte-identical on every run
+# (fixed entry dates), like the rest of public/data. RELEASE must match CONFIG.release in src/config.js.
+RELEASE = '1.0 (November 2026)'
+
+README = """UNCTAD - Water and wastewater treatment equipment: trade and tariffs
+Data package, version {release}
+
+How to cite: UNCTAD (2026). Wastewater Treatment Technology: Trade & Tariff Monitor. UN Trade and Development (UNCTAD), Geneva. Version {release}.
+
+Sources: UN Comtrade (trade, 2010-2024, importer-reported with exporter mirror fallback); WITS/TRAINS (MFN simple-average
+tariffs, latest year per economy); WHO/UNICEF JMP (population using safely managed drinking-water services, latest year);
+UN World Population Prospects 2024 (population, 2024). Calculations: UNCTAD.
+
+economies.csv - one row per economy
+  iso3, m49, name, region            UNCTAD region; development = developed | developing
+  ldc, sids, eu                      1 = least developed country / small island developing State / EU member
+  population_2024                    people (UN WPP 2024, medium variant)
+  without_safe_water_pct, jmp_year   % of the population without safely managed drinking water (100 - JMP share)
+  people_without_safe_water          population_2024 x without_safe_water_pct / 100
+  mfn_tariff_pct, tariff_year        simple average of the MFN rates of the 16 HS codes with a rate
+  imports_2024_usd, exports_2024_usd the 16 goods, all partners
+  est_duties_2024_mfn_usd            sum over corridors of trade value x the importer's MFN rate per HS code (intra-EU
+                                     trade duty-free): an upper bound, as tariff preferences and duty exemptions are not counted
+  mirror_share_imports_2024          share of imports known only from the exporters' reports (FOB)
+
+tariffs_mfn_hs6.csv - iso3, hs6, mfn_rate_pct (WITS/TRAINS simple average of the national lines), tariff_year
+
+products.csv - hs6, group, description
+
+Notes: in comparisons across economies the dashboard counts the EU once (one common external tariff). Applied (AHS)
+tariffs are not included until they are validated. Empty cell = no data.
+"""
+
+
+def write_download(countries, tariffs, water, trend, duty_mfn):
+    import csv
+    import io
+    import zipfile
+
+    def table(header, rows):
+        s = io.StringIO()
+        w = csv.writer(s, lineterminator='\n')
+        w.writerow(header)
+        w.writerows(rows)
+        return s.getvalue()
+
+    n, y0 = len(HS), (len(YEARS) - 1) * len(HS)
+    rows = []
+    for iso, c in sorted(countries.items()):
+        t = tariffs.get(iso, {}).get('MFN')
+        r = [x for x in (t or {}).get('r', []) if x is not None]
+        w = water.get(iso)
+        tr = trend.get(iso)
+        people = c.get('pop') * w['without'] / 100 if w and c.get('pop') else None
+        rows.append([iso, c['m49'], c['name'], c['region'] or '', 'developed' if c['dev'] == 'north' else 'developing',
+                     int(c['ldc']), int(c['sids']), int(c['eu']), c.get('pop', ''),
+                     w['without'] if w else '', w.get('year', '') if w else '', round(people) if people is not None else '',
+                     round(sum(r) / len(r), 2) if r else '', t['year'] if t else '',
+                     sum(tr[0][y0:y0 + n]) if tr else '', sum(tr[1][y0:y0 + n]) if tr else '',
+                     round(duty_mfn[iso]) if iso in duty_mfn else '', c.get('mirror', '')])
+    economies = table(['iso3', 'm49', 'name', 'region', 'development', 'ldc', 'sids', 'eu', 'population_2024',
+                       'without_safe_water_pct', 'jmp_year', 'people_without_safe_water', 'mfn_tariff_pct', 'tariff_year',
+                       'imports_2024_usd', 'exports_2024_usd', 'est_duties_2024_mfn_usd', 'mirror_share_imports_2024'], rows)
+    trows = [[iso, HS[k], v, rec['MFN']['year']] for iso, rec in sorted(tariffs.items()) if 'MFN' in rec
+             for k, v in enumerate(rec['MFN']['r']) if v is not None]
+    rates = table(['iso3', 'hs6', 'mfn_rate_pct', 'tariff_year'], trows)
+    group_of = {c: lab for _, lab, codes in GROUPS for c in codes}
+    desc = load_json(os.path.join(OUT, 'products.json'))['desc']
+    products = table(['hs6', 'group', 'description'], [[c, group_of[c], d] for c, d in zip(HS, desc)])
+
+    path = os.path.join(OUT, 'download', 'wwt-dashboard-data.zip')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with zipfile.ZipFile(path, 'w') as z:
+        for name, text in (('README.txt', README.format(release=RELEASE)), ('economies.csv', economies),
+                           ('tariffs_mfn_hs6.csv', rates), ('products.csv', products)):
+            zi = zipfile.ZipInfo(name, date_time=(2026, 11, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.external_attr = 0o644 << 16
+            z.writestr(zi, text.encode('utf-8'))
+    return {'release': RELEASE, 'economies': len(rows), 'tariff_rows': len(trows), 'zip_kb': round(os.path.getsize(path) / 1024)}
 
 
 # ── Equal Earth (unit radius, d3 screen convention: y down) ──────────────────

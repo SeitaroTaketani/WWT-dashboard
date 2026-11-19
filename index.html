@@ -5,7 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Wastewater Treatment Technology: Trade &amp; Tariff Monitor</title>
     <meta name="description" content="UNCTAD dashboard: trade in water and wastewater treatment technology, MFN tariffs and the population without safely managed drinking water.">
-    <link rel="icon" href="assets/unctad-icon.svg">
+    <link rel="icon" href="assets/favicon.png" type="image/png">
+    <!-- Link previews (social media, chat apps): absolute URLs, set at build time from SITE_URL (vite.config.js) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="UN Trade and Development (UNCTAD)">
+    <meta property="og:title" content="Where water is least safe, the tools to make it safe face the highest tariffs">
+    <meta property="og:description" content="7 in 10 people without safely managed drinking water live where tariffs on water treatment equipment are above the world median. UNCTAD dashboard for the UN 2026 Water Conference.">
+    <meta property="og:url" content="%SITE_URL%">
+    <meta property="og:image" content="%SITE_URL%og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The dashboard's cover: the headline and three figures beside a map of access to safe drinking water">
+    <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
 
@@ -13,8 +24,8 @@
     <section id="story" aria-label="Story: tariffs on water treatment equipment and access to safe drinking water">
         <div class="st-veil" aria-hidden="true"></div>
         <header class="st-top">
-            <img src="assets/unctad-icon.svg" alt="UNCTAD">
-            <span class="st-org">UN Trade and Development (UNCTAD)</span>
+            <picture><source media="(max-width: 767px)" srcset="assets/unctad-logo-small-en.png" width="240" height="150">
+                <img class="st-logo" src="assets/unctad-logo-en.png" alt="UN Trade and Development (UNCTAD)" width="1267" height="270"></picture>
             <span class="st-sp"></span>
             <button class="btn-line" type="button" data-st-method>Methodology</button>
             <button class="btn-line st-top-go" type="button" data-st-explore>Explore the data <span aria-hidden="true">&rarr;</span></button>
@@ -29,10 +40,11 @@
     <header id="main-header">
         <div class="header-inner">
             <div class="header-title">
-                <img src="assets/unctad-icon.svg" alt="UNCTAD" class="header-logo">
+                <picture><source media="(max-width: 767px)" srcset="assets/unctad-logo-small-en.png" width="240" height="150">
+                    <img src="assets/unctad-logo-en.png" alt="UN Trade and Development (UNCTAD)" class="header-logo" width="1267" height="270"></picture>
                 <div class="header-text">
                     <h3>Wastewater Treatment Technology: Trade &amp; Tariff Monitor</h3>
-                    <h4>UN Trade and Development (UNCTAD) &middot; Tariffs on the equipment, access to safe drinking water, 2010&ndash;2024</h4>
+                    <h4>Tariffs on the equipment, access to safe drinking water, 2010&ndash;2024</h4>
                 </div>
                 <div class="header-actions">
                     <div class="tb-fld" title="Region: frames the map and limits the figures to trade within it"><span class="tb-cap">Region</span>
@@ -66,6 +78,11 @@
                                 <span class="export-opt-title" id="export-link-title">Copy link</span>
                                 <span class="export-opt-sub">A link that opens exactly this view</span>
                             </button>
+                            <div class="export-menu-hdr"><span>All data</span></div>
+                            <a class="export-opt" data-export="all" role="menuitem" href="data/download/wwt-dashboard-data.zip" download>
+                                <span class="export-opt-title">Data package (ZIP)</span>
+                                <span class="export-opt-sub">Every economy and HS code, with a data dictionary</span>
+                            </a>
                         </div>
                     </div>
                 </div>
@@ -81,7 +98,7 @@
         </div>
         <div class="kpi-divider"></div>
         <div class="kpi-inner" aria-live="polite">
-            <div class="kpi-item kpi-lead" title="Median simple-average tariff of the quarter of economies with the largest share of population without safely managed drinking water, and of the quarter with the smallest share">
+            <div class="kpi-item kpi-lead" title="Median simple-average tariff of the quarter of economies with the largest share of population without safely managed drinking water, and of the quarter with the smallest share. The EU's 27 members apply one common tariff and count as one economy.">
                 <span class="kpi-value"><span id="kpi-need-high" class="c-hi">—</span><i class="kpi-sep">&middot;</i><span id="kpi-need-low" class="c-lo">—</span></span>
                 <span class="kpi-label">median tariff where safe water is scarcest · most available</span>
             </div>
@@ -90,9 +107,9 @@
                 <span class="kpi-label">higher</span>
             </div>
             <div class="kpi-divider"></div>
-            <div class="kpi-item" title="Estimated import duties on the selected goods, all corridors in scope: trade value × importer's tariff per HS code (intra-EU trade duty-free)">
+            <div class="kpi-item" title="Estimated import duties on the selected goods, all corridors in scope: trade value × importer's MFN tariff per HS code (intra-EU trade duty-free). An upper bound: tariff preferences and duty exemptions are not counted.">
                 <span class="kpi-value c-duty" id="kpi-duty">—</span>
-                <span class="kpi-label" id="kpi-duty-label">est. duties paid</span>
+                <span class="kpi-label" id="kpi-duty-label">est. duties (MFN)</span>
             </div>
             <div class="kpi-item" title="Estimated duties paid by importers in the global highest-need quarter (share of population without safely managed drinking water)">
                 <span class="kpi-value c-duty" id="kpi-duty-high">—</span>
@@ -233,7 +250,7 @@
     </nav>
 
     <footer id="map-footer">
-        <p><strong>Source:</strong> UNCTAD calculations based on UN Comtrade, WITS/TRAINS and WHO/UNICEF JMP 2024. Duties are estimates (trade value × the importer's MFN tariff on each product). <button id="footer-method" class="footer-link" type="button">Methodology</button></p>
+        <p><strong>Source:</strong> UNCTAD calculations based on UN Comtrade, WITS/TRAINS, WHO/UNICEF JMP 2024 and UN World Population Prospects 2024. Duties are estimates at MFN rates (trade value × the importer's MFN tariff on each product), an upper bound. <button id="footer-method" class="footer-link" type="button">Methodology</button> · <span id="release"></span></p>
         <p>The boundaries and names shown and the designations used on this map do not imply official endorsement or acceptance by the United Nations. Dotted and dashed lines represent approximate borders for which the final status has not yet been agreed.</p>
     </footer>
 

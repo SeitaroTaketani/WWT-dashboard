@@ -900,8 +900,8 @@ export const Map3D = {
             .filter(Boolean);
     },
 
-    // nodes: [{ iso, size (≥ 0, area-proportional), color }]; sizes are scaled to the largest. uniform = one radius for all.
-    setFlows(flows, nodes = [], labelIsos = [], { uniform = false } = {}) {
+    // nodes: [{ iso, size (≥ 0, area-proportional), color }]; sizes are scaled to the largest (radius maxR). uniform = one radius for all.
+    setFlows(flows, nodes = [], labelIsos = [], { uniform = false, maxR = VIEW3D.circleMaxRadius } = {}) {
         this.invalidate();
         this._clearArcs(this.arcObjects, this.arcGroup);
         this.arcObjects = this._drawArcs(flows, this.arcGroup);
@@ -909,7 +909,7 @@ export const Map3D = {
         this.nodeGroup.children.slice().forEach(o => { this.nodeGroup.remove(o); o.geometry?.dispose(); o.material?.dispose(); });
 
         const minR = STATE.view === '2d' ? VIEW3D.circleMinRadius2d : 0.7;
-        const rScale = d3.scaleSqrt().domain([0, d3.max(nodes, n => n.size) || 1]).range([minR, VIEW3D.circleMaxRadius]);
+        const rScale = d3.scaleSqrt().domain([0, d3.max(nodes, n => n.size) || 1]).range([minR, maxR]);
         nodes.slice().sort((a, b) => b.size - a.size).forEach((n, i) => {          // big first, small on top
             const p = this.scenePos(n.iso, 0.25);
             if (!p) return;

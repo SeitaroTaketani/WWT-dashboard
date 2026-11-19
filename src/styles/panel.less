@@ -40,6 +40,9 @@
 .si-legend-swatch { width: 14px; }
 .si-legend-max { margin-left: auto; font-size: 11px; color: @ungrey-text; }
 .si-foot { padding-top: 10px; margin-top: 8px; border-top: 1px solid @rule-soft; font-size: 11px; line-height: 1.45; color: @ungrey-text; }
+.si-note { margin-top: 4px; font-size: 11px; line-height: 1.4; color: @ungrey-text; }
+// A caveat in words (ochre text, never a coloured box): e.g. imports known only from the exporters' reports
+.si-caveat { margin-top: 6px; font-size: 11.5px; line-height: 1.45; color: @caveat; font-weight: 600; }
 
 // Tariffs by technology: MFN (red) and applied (pale red) bars per technology group
 .gb-legend { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 11px; color: @ungrey-text; }
@@ -51,7 +54,7 @@
   .gb-name { font-size: 12.5px; color: @ungrey-dark; line-height: 1.2; }
   .gb-bars { display: flex; flex-direction: column; gap: 2px; }
   .gb-line { display: flex; align-items: center; gap: 5px; height: 11px; }
-  .gb-bar { height: 6px; border-radius: 1px; min-width: 1px; &.mfn { background: @un-tariff-red; } &.ahs { background: #f6a4b5; } }
+  .gb-bar { height: 6px; border-radius: 1px; min-width: 1px; &.mfn { background: @un-tariff-red; } &.ahs { background: #f6a4b5; } &.lo { background: #2f86c4; } }
   .gb-val { font-size: 11px; color: @ungrey-text; font-variant-numeric: tabular-nums; }
   .gb-na { font-size: 11px; color: @ungrey; }
 }
@@ -62,7 +65,8 @@
   padding: 4px 0; cursor: pointer; outline: none;
   > span { position: relative; z-index: 1; }
   .rk { font-size: 11px; color: @ungrey-text; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .nm { font-size: 12.5px; padding-left: 6px; color: @ungrey-dark; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.15s; }
+  // long names wrap rather than being cut ("Republic of Korea", not "Republic of Kor…")
+  .nm { font-size: 12.5px; line-height: 1.25; padding-left: 6px; color: @ungrey-dark; overflow-wrap: anywhere; transition: color 0.15s; }
   .vl { font-size: 11.5px; color: @ungrey-text; text-align: right; white-space: nowrap; font-weight: 500; padding-right: 6px; font-variant-numeric: tabular-nums; }
   .bar { position: absolute; left: 24px; right: 0; top: 2px; bottom: 2px; pointer-events: none; z-index: 0;
     i { display: block; height: 100%; background: color-mix(in srgb, var(--c, #6e6259) 14%, #fff); transition: width 0.3s, background-color 0.15s; } }

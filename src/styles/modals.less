@@ -45,6 +45,13 @@
   &:first-child { border-top: 0; padding-top: 4px; } }
 .method-section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: @unblue-dark; margin: 0 0 6px; }
 .method-note { font-size: 12.5px; color: #3b3531; margin: 0 0 8px; line-height: 1.5; }
+.method-dl a, .method-note a { color: @unblue-text; font-weight: 600; }
+// A small table of figures: hairline rules only, numbers right-aligned
+.method-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0 10px; font-variant-numeric: tabular-nums;
+  th, td { padding: 4px 8px 4px 0; border-bottom: 1px solid #e4e1de; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: #6b625c; }
+  tbody tr:first-child td { font-weight: 700; } }
 .method-dl {
   display: grid; grid-template-columns: 210px 1fr; gap: 4px 14px; margin: 0 0 8px;
   dt { font-size: 12.5px; font-weight: 600; color: @ungrey-dark; display: flex; align-items: baseline; gap: 6px; }

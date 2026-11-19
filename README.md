@@ -6,7 +6,7 @@ wastewater treatment (WWT) equipment, together with bilateral trade in that equi
 ![Default view](docs/screenshots/default.png)
 
 - **Ground**: share of the population without safely managed drinking water (WHO/UNICEF JMP 2024)
-- **Walls**: simple-average MFN or applied (AHS) tariff on the selected goods (WITS/TRAINS), capped at 20%
+- **Walls**: simple-average MFN tariff on the selected goods (WITS/TRAINS), capped at 20%
 - **Arcs**: bilateral trade (UN Comtrade 2010–2024, importer-reported with exporter mirror fallback)
 
 The UI, styling and interaction model are reused from the SHC monitor (`SHC-trade-visualization - UNCTADstyled`).
@@ -45,6 +45,8 @@ UN Comtrade country report and run `python scripts/extract_comtrade.py <Country_
 |---|---|
 | `scripts/process_wwt.py` | Data pipeline: country codes, mirror trade, tariffs, water, wall geometry, validation |
 | `scripts/extract_comtrade.py` | Reduces the full Comtrade export (~190 MB) to `data/raw/comtrade_wwt.csv.gz` |
+| `scripts/extract_wpp.py` | Reduces the UN WPP 2024 population file (~17 MB) to `data/raw/wpp2024_population.csv` |
+| `scripts/extract_m49.py` | Official UN names (UNSD M49 overview page) to `data/raw/un_m49_names.csv`, used for every name and map label |
 | `scripts/validation.json` | Figures checked after each run (coverage, spot checks, need-quartile medians) |
 | `data/raw/` | Raw pipeline inputs (trade, tariffs, water, country metadata) |
 | `src/config.js` | Colours, `VIEW3D` tunables (camera angle, wall height, arc widths…), state |
@@ -57,7 +59,9 @@ UN Comtrade country report and run `python scripts/extract_comtrade.py <Country_
 | `src/timeline.js` | Time line (bottom): trade in scope per year from `data/trend.json`; click or drag to choose the year |
 | `src/story.js` | The story (first screen): chapters, their figures and map scenes (`Map3D.frameLonLat`, `setEmphasis`, `setNodesVisible`) |
 | `src/styles/` | `controls.less` (tabs, fields, search), `header`, `kpi`, `map` (overlays, legend, tools, tooltip), `timeline`, `story`, `panels`/`panel` (profile), `wwt` (stage bar and views), `mobile`, `modals` |
-| `src/csv.js`, `src/deepLink.js`, `src/methodology.js`, `src/snapshot.js` | CSV export, shareable URL hash, methodology modal, PNG export |
+| `src/csv.js`, `src/deepLink.js`, `src/methodology.js`, `src/snapshot.js` | CSV export, shareable URL hash, methodology modal, PNG export (the explorer's map, or a story chapter's map with its headline) |
+| `public/data/download/wwt-dashboard-data.zip` | Data package (Export → Data package): every economy and MFN rate by HS code, with a data dictionary; written by the pipeline |
+| `public/og-image.png`, `qa/og-image.mjs` | Link-preview image (the story cover at 1200×630) and the script that makes it |
 | `qa/` | Playwright checks against a running preview server (see below) |
 | `docs/` | [`METHODOLOGY.md`](docs/METHODOLOGY.md), screenshots, and `archive/` (the original plan, build log and hand-off report) |
 
@@ -80,15 +84,24 @@ The browser is found automatically (`PW_CHROME` overrides it); otherwise run `np
 
 ## Screen layout
 
-**Story (first screen, no hash in the address).** The message in seven chapters over the full-screen map: where safely managed
-drinking water is lacking (the 40 highest-need economies; economies without a WHO/UNICEF estimate hatched), the trade (2010–2024,
-the highest-need economies against the world), the tariff walls (3D, Africa) with the median tariff by need quarter, the 30 high
-need · high tariff economies (the scatter), spare parts against machines (the product × need matrix), the duties the least developed
-countries pay on every $100 they import (against the world, the highest-need and the best-access economies), and the share of duties
-the highest-need economies pay against their share of imports. Each chapter: a headline that says what the finding means, one line on
+**Story (first screen, no hash in the address).** A cover for the UN 2026 Water Conference (three figures: the share of people without
+safely managed drinking water who live where these tariffs are above the median, the median tariff where access is least against best,
+the duties the highest-need economies pay; each figure opens the chapter that backs it), then seven chapters over the full-screen map:
+the people without safely managed drinking water (the 40 highest-need economies; economies without a WHO/UNICEF estimate hatched),
+the equipment (imports per person by group, the median economy; on the map, one circle per economy over the need ground, no tariff colour
+yet), the tariff walls (3D, Africa) with the median tariff where access is best against least, the 26 high need · high tariff economies
+(the scatter), spare parts against the machines they keep running (walls of the parts), who pays (their share of the duties against their
+share of imports, and the duties on every $100 by group, with the least developed countries), and the question UNCTAD brings to the
+conference (quoted from its input to the concept papers; the map shows the 26 economies). The story draws no arcs: each map shows what
+its headline says. **In every comparison across economies the EU counts once** (one common tariff; `Data.units`); people =
+UN population 2024 × the JMP share. Each chapter: a headline that says what the finding means, one line on
 why it matters (`.st-why`), then the evidence. **The story points at groups and names no economy** (no names in the words or on its
 map; `qa/interact.mjs` checks it): an economy's own figures are in the explorer, which the last chapter opens through "Find an economy".
 Scrolling moves from chapter to chapter (`src/story.js`); every figure is computed from the loaded data for the reference view.
+On a phone each chapter starts with the map in the top half and the words on a sheet below. `node qa/story-shots.mjs [baseUrl]`
+screenshots every chapter (desktop and phone) to `qa/shots/`.
+Each chapter can be passed on: "Copy link to this chapter" (`#story=N` opens the story there) and "Save the map as an image"
+(the chapter's map with its headline, why it matters and the sources). MFN and HS are explained where they first appear (dotted underline).
 "Explore the data" opens the explorer; the explorer's **Story** button opens the story again.
 
 **Explorer.** Header (title; region, "Find an economy"; Story, Methodology, Export) · KPI strip (goods, the figures) ·

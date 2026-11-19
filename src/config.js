@@ -9,6 +9,9 @@ export const CONFIG = {
     geoLonOffset: 11.31,
     years: d3.range(2010, 2025),
     defaultYear: 2024,
+    // The release shown in the footer and the methodology; must match RELEASE in scripts/process_wwt.py (data package)
+    release: '1.0 (November 2026)',
+    download: 'data/download/wwt-dashboard-data.zip',
 
     // UNCTAD flow-category colours (same semantics as the SHC monitor).
     flowColors: {
@@ -31,8 +34,8 @@ export const CONFIG = {
         colors: ['#f4f0f6', '#e2d3e7', '#c7a9d0', '#a978b6', '#8a4f9e', '#5e2b75'],
         noData: '#f7f5f3',   // base of the 'no data' hatch (see noDataHatch) — must never look like a low value
         noDataLine: '#cbc3bd',
-        neutral: '#dcd6d0',
-        plain: '#e9e5e1',    // land when the lens draws its data as circles or arcs  // areas whose final status has not been agreed (no colour-code in the UN map data): no economy's colour
+        neutral: '#dcd6d0',  // areas whose final status has not been agreed (no colour-code in the UN map data): no economy's colour
+        plain: '#e9e5e1',    // land when the lens draws its data as circles or arcs
         border: '#ffffff',   // UN cartographic standard: white borders
     },
 
@@ -78,6 +81,9 @@ export const VIEW3D = {
     circleMaxRadius: 9,       // scene units (world ≈ 550 wide) for the largest duty payer
     circleMinRadius2d: 1.6,   // 2D view: smallest circle, so small heavily taxed economies stay visible
     circleUniformRadius: 2.2, // 'Tariffs' lens dots: one size (the colour is the data)
+    perPersonMaxRadius: 6,    // the story's imports-per-person circles (one per economy: smaller, so Europe stays readable)
+    perPersonCap: 300,        // USD per person at which those circles stop growing (re-export hubs reach $1,000+)
+    perPersonMinPop: 1e6,     // no circle for economies of fewer people (tiny populations make per-person figures jumpy)
     arcStepAt: 0.5,           // share of the arc where the duty is added (same place on every arc)
     arcStepExaggeration: 4,   // extra width after the step = width × rate × this (tariffs of 1–12 % are invisible at 1×)
     labelTopTariff: 6,        // number of highest walls labelled by default
@@ -95,12 +101,14 @@ export const HS_SHORT = {
     '902730': 'Spectrometers', '902789': 'Analysis instruments n.e.c.', '902790': 'Instrument parts',
 };
 
+// Money in three significant figures, as UN publications round estimates: $6.66B, $871M, $38.2M, $467K
 export const fmtUSD = (v) => {
     const a = Math.abs(v);
     const s = v < 0 ? '-' : '';
-    if (a >= 1e9) return s + '$' + d3.format('.2f')(a / 1e9) + 'B';
-    if (a >= 1e6) return s + '$' + d3.format('.2f')(a / 1e6) + 'M';
-    if (a >= 1e3) return s + '$' + d3.format('.1f')(a / 1e3) + 'K';
+    const sig3 = (x) => x.toFixed(x >= 99.95 ? 0 : x >= 9.995 ? 1 : 2);
+    if (a >= 999.5e6) return s + '$' + sig3(a / 1e9) + 'B';
+    if (a >= 999.5e3) return s + '$' + sig3(a / 1e6) + 'M';
+    if (a >= 1e3) return s + '$' + sig3(a / 1e3) + 'K';
     return s + '$' + d3.format(',.0f')(a);
 };
 export const fmtPct = (v, digits = 1) => (v == null || isNaN(v)) ? '—' : d3.format(`.${digits}f`)(v) + '%';
@@ -116,13 +124,14 @@ export const STATE = {
     thresholdMode: 'auto',
     importerNeed: 'all',     // 'all' | 'high' (highest-need importers) | 'ldc' (least developed countries, story only)
     flowMetric: 'duty',      // arcs: 'duty' (estimated duties paid) | 'value' (trade value)
-    arcColor: 'rate',
-    flowView: 'importers',   // arcs shown: 'importers' (none; importer circles) | 'top' | 'region' | 'all'        // arc colour: 'rate' (effective duty rate) | 'ns' (North/South category)
-    view: '2d',              // '2d' (flat, top-down; importer circles coloured by tariff; the default) | '3d' (tariff walls, tilted)     // 'all' | 'high' (highest-need quarter, global quartiles)
+    arcColor: 'rate',        // arc colour: 'rate' (effective duty rate) | 'ns' (North/South category)
+    flowView: 'importers',   // arcs shown: 'importers' (none; importer circles) | 'top' | 'region' | 'all'
+    view: '2d',              // '2d' (flat, top-down; importer circles coloured by tariff; the default) | '3d' (tariff walls, tilted)
     focusedIso: null,
     // explorer: the view (tab), the map lens and their options
     tab: 'map',              // 'map' | 'race' | 'compare' | 'products' | 'table'
     lens: 'tariffs',         // 'tariffs' | 'duties' | 'flows' | 'water' ('story' while the story draws the map)
+    storyNodes: 'duty',      // the story's circles: 'duty' (duties paid, coloured by tariff) | 'perPerson' (imports per person)
     flowInto: 'high',        // Trade flows: into the highest-need economies or all
     flowShow: 'corridors',   // Trade flows: the largest corridors or by importing region
     focusDir: 'imp',         // the focused economy's suppliers ('imp') or markets ('exp')

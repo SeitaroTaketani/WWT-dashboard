@@ -31,7 +31,8 @@ const tab = async (t) => { await page.click(`#tab-group [data-tab="${t}"]`); awa
 // Default: the Tariffs lens on the flat map, the world profile on the right
 ok(await S(() => window.__STATE.lens === 'tariffs' && window.__STATE.tab === 'map' && window.__STATE.view === '2d' && window.Map3D.groundMode === 'tariff'),
     'default: Tariffs lens, Map view, 2D, ground coloured by tariff');
-ok(/median 3\.5%/.test(await page.textContent('#legend-content')), 'tariff colour scale is centred on the median economy (3.5%)');
+ok(/median 4\.0%/.test(await page.textContent('#legend-content')) && Math.abs(await S(() => window.__TARIFF_SCALE.median) - validation.people_without_2024.median_tariff_eu_once) < 0.01,
+    'tariff colour scale is centred on the median economy, the EU counted once (4.0%, = pipeline)');
 ok(!page.url().includes('v=') && !page.url().includes('l=') && !(await page.isVisible('#wall-scale')), 'default link carries no lens, no view (no wall ruler)');
 ok(await page.textContent('#panel-country-name') === 'World' && await page.locator('#panel-body .si-partner-row').count() >= 12, 'profile: the world, with its rankings');
 ok(!(await page.$('#duty-group')) && !(await page.$('#display-btn')) && !(await page.$('#imp-btn')) && await S(() => window.__STATE.duty === 'MFN'),
@@ -43,11 +44,15 @@ const tot2024 = await S(async () => {
 });
 ok(Math.abs(tot2024 - validation.world_total_by_year['2024']) / validation.world_total_by_year['2024'] < 1e-6,
     `2024 flow total matches pipeline (${tot2024} vs ${validation.world_total_by_year['2024']})`);
-const fmtB = (v) => '$' + (v / 1e9).toFixed(2) + 'B';
-const fmtM = (v) => '$' + (v / 1e6).toFixed(2) + 'M';
+// money in three significant figures, as src/config.js fmtUSD
+const sig3 = (x) => x.toFixed(x >= 99.95 ? 0 : x >= 9.995 ? 1 : 2);
+const fmtB = (v) => '$' + sig3(v / 1e9) + 'B';
+const fmtM = (v) => '$' + sig3(v / 1e6) + 'M';
 ok(await page.textContent('#kpi-duty') === fmtB(validation.duty_2024_MFN.total), `JS duty total = pipeline (${await page.textContent('#kpi-duty')})`);
 ok(await page.textContent('#kpi-duty-high') === fmtM(validation.duty_2024_MFN.high_need_importers), `JS high-need duty = pipeline (${await page.textContent('#kpi-duty-high')})`);
-ok(await page.textContent('#kpi-need-high') === '6.4%' && await page.textContent('#kpi-need-low') === '1.2%', 'global MFN quartile medians 6.4 / 1.2');
+ok(await page.textContent('#kpi-need-high') === '6.4%' && await page.textContent('#kpi-need-low') === '2.7%' && await page.textContent('#kpi-need-gap') === '2.4×',
+    'global MFN quartile medians 6.4 / 2.7 (2.4×), the EU counted once');
+ok(/est\. duties \(MFN\)/.test(await page.textContent('#kpi-duty-label')), 'the duty KPI says it is an estimate at MFN rates');
 ok(await arcsIn() === 0, `Tariffs lens draws no arcs (${await arcsIn()})`);
 
 // Duties paid: circles sized by duties, plain ground; pointing at an economy previews its suppliers
@@ -96,6 +101,14 @@ await page.selectOption('#product-select', 'all');
 await page.selectOption('#year-select', '2024'); await page.waitForTimeout(800);
 await page.click('#view-3d'); await page.waitForTimeout(800);
 
+// Names: the official UN (M49) ones, on map labels too; the search finds them without accents or curly apostrophes
+ok(await S(() => { const c = window.__STATE.countries; return c.COD.name === 'Democratic Republic of the Congo' && c.USA.name === 'United States of America'
+    && c.TWN.name === 'China, Taiwan Province of' && Object.values(c).every(x => x.short === x.name); }), 'names: official UN (M49) names everywhere, map labels included');
+await page.fill('#search-input', "cote d'iv");
+await page.waitForTimeout(200);
+ok(/Côte d’Ivoire/.test(await page.textContent('#search-list')), 'search finds "Côte d’Ivoire" typed as "cote d\'iv"');
+await page.fill('#search-input', '');
+
 // Find an economy → its profile; in Trade flows, its suppliers or its markets
 await page.fill('#search-input', 'Ken');
 await page.waitForTimeout(200);
@@ -117,6 +130,13 @@ await S(() => window.App.focusCountry('ETH'));
 await page.waitForTimeout(1500);
 ok(await page.textContent('#panel-country-name') === 'Ethiopia', 'profile opens for Ethiopia');
 ok(/11\.5%/.test(await page.textContent('#panel-body')), 'profile shows the tariff');
+{
+    const body = (await page.textContent('#panel-body')).replace(/\s+/g, ' ');
+    ok(/MFN tariff compared/.test(body) && /Highest-need economies \(median\)/.test(body) && /Least developed countries \(median\)/.test(body) && /World \(median\) 4\.0%/.test(body),
+        'profile compares the tariff with its region, the highest-need economies, the LDCs and the world (EU once)');
+    ok(/known only from the exporters' reports/.test(body), 'profile: Ethiopia\'s 2024 imports are flagged as mirror data');
+    ok(/million people/.test(body), 'profile: people without safely managed drinking water');
+}
 await page.screenshot({ path: path.join(OUT, 'i1-ethiopia.png') });
 await page.waitForSelector('#panel-body svg[aria-label="Imports and exports trend"]', { timeout: 10000 });
 ok(trendRequests === 1, `trend.json loaded once (${trendRequests} request)`);
@@ -203,7 +223,7 @@ await page.selectOption('#year-select', '2024'); await page.waitForTimeout(800);
 await tab('compare');
 {
     const c = await S(() => ({ n: document.querySelectorAll('#cmp-svg circle.cmp-b').length, hh: document.querySelectorAll('#cmp-svg circle.cmp-b.hh').length }));
-    ok(c.n === 135 && c.hh === 30, `Compare: ${c.n} bubbles, ${c.hh} in the corner`);
+    ok(c.n === 135 && c.hh === 26, `Compare: ${c.n} bubbles (one per importer), ${c.hh} in the corner`);
     const hit = await page.locator('#cmp-svg circle.cmp-b[data-iso="ETH"]').boundingBox();
     await page.mouse.move(hit.x + hit.width / 2, hit.y + hit.height / 2);
     await page.waitForTimeout(300);
@@ -245,20 +265,50 @@ ok(await page.isVisible('#legend-content'), 'legend opens again');
 // Methodology modal
 await page.click('#methodology-btn');
 ok(await page.isVisible('#methodology-modal .method-section'), 'methodology modal opens');
+{
+    const m = await page.textContent('#methodology-modal');
+    ok(/Terms/.test(m) && /Most-favoured-nation/.test(m) && /Version and data/.test(m) && /The European Union counts once/.test(m),
+        'methodology: terms, the EU counted once (with the sensitivity table), version and data');
+}
 await page.keyboard.press('Escape');
+
+// Version, link previews, the data package
+ok(/Version 1\.0/.test(await page.textContent('#release')), 'footer shows the release');
+{
+    const og = await S(async () => {
+        const img = document.querySelector('meta[property="og:image"]')?.content || '';
+        const zip = await fetch('data/download/wwt-dashboard-data.zip');
+        const buf = new Uint8Array(await zip.arrayBuffer());
+        return { img, card: document.querySelector('meta[name="twitter:card"]')?.content, pic: (await fetch('og-image.png')).ok,
+            zip: zip.ok && buf.length > 10000 && buf[0] === 0x50 && buf[1] === 0x4b, all: !!document.querySelector('[data-export="all"][download]') };
+    });
+    ok(/^https:\/\/.+\/og-image\.png$/.test(og.img) && og.card === 'summary_large_image' && og.pic, `link preview: absolute og:image (${og.img}), large card, image served`);
+    ok(og.zip && og.all, 'Export → Data package (ZIP) is served and linked');
+}
 
 // The story: first screen without a hash; its figures are the dashboard's (and the pipeline's)
 await Promise.all([page.waitForEvent('load'), page.evaluate(() => { location.href = location.pathname; })]);
 await page.waitForFunction(() => window.__wwtReady === true, null, { timeout: 60000 });
 await page.waitForTimeout(1500);
 // the claim's figures count up when it comes in (slow on software GL): wait for their final values
-await page.waitForFunction(() => /5\.2×.*\$4\.82.*\$871 million/s.test(document.querySelector('.st-hero')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+await page.waitForFunction(() => /7 in 10.*6\.4%.*\$871 million/s.test(document.querySelector('.st-hero')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+// the equipment chapter waits for every economy's imports (trend.json)
+await page.waitForFunction(() => window.__Story.f?.pp, null, { timeout: 30000 }).catch(() => {});
 {
     const st = await page.evaluate(() => ({
         open: document.body.classList.contains('story'), hash: location.hash,
         steps: document.querySelectorAll('.st-step').length,
         hero: document.querySelector('.st-hero').textContent.replace(/\s+/g, ' '),
-        f: (({ stairs, impShare, dutyShare, dutyHi, nHigh, gap, per, noData, nWater }) => ({ stairs, impShare, dutyShare, dutyHi, nHigh, gap, per, nNoData: noData.length, nWater }))(window.__Story.f),
+        f: (({ stairs, impShare, dutyShare, dutyHi, nHigh, gap, per, noData, nWater, people, group, nEU, nPts, pp, growth, pm }) =>
+            ({ stairs, impShare, dutyShare, dutyHi, nHigh, gap, per, nNoData: noData.length, nWater, people, groupPeople: group.people, nEU, nPts, pp, growth, pm }))(window.__Story.f),
+        cover: [...document.querySelectorAll('.st-hero [data-st-go]')].map(b => b.querySelector('.st-num-go')?.textContent),
+        walls: document.querySelector('.st-step[data-kind="walls"]')?.textContent.replace(/\s+/g, ' '),
+        trade: document.querySelector('.st-step[data-kind="trade"]')?.textContent.replace(/\s+/g, ' '),
+        need: document.querySelector('.st-step[data-kind="need"]')?.textContent.replace(/\s+/g, ' '),
+        unctad: document.querySelector('.st-step[data-kind="unctad"]')?.textContent.replace(/\s+/g, ' '),
+        unctadLink: document.querySelector('.st-step[data-kind="unctad"] a')?.href,
+        shares: document.querySelectorAll('.st-step .st-share').length,
+        abbr: document.querySelectorAll('.st-step abbr[title]').length,
         parts: document.querySelector('.st-step[data-kind="parts"]')?.textContent.replace(/\s+/g, ' '),
         group: document.querySelector('.st-step[data-kind="group"]')?.textContent.replace(/\s+/g, ' '),
         hh: window.__Data.burden().pts.filter(p => p.need >= window.__Data.highNeedThreshold() && p.tariff > window.__Data.burden().tariffHigh).length,
@@ -274,26 +324,53 @@ await page.waitForFunction(() => /5\.2×.*\$4\.82.*\$871 million/s.test(document
             return Object.values(window.__STATE.countries).flatMap(c => [c.name, c.short]).filter(Boolean)
                 .filter((n, i, a) => a.indexOf(n) === i && new RegExp(`\\b${esc(n)}\\b`).test(text));
         })(),
-        ldc: document.querySelector('.st-step[data-kind="ldc"]')?.textContent.replace(/\s+/g, ' '),
         pays: document.querySelector('.st-step[data-kind="pays"]')?.textContent.replace(/\s+/g, ' '),
     }));
-    ok(st.open && st.hash === '' && st.steps === 9, `story opens first, the address stays bare (${st.steps} chapters)`);
+    ok(st.open && st.hash === '' && st.steps === 9, `story opens first, the address stays bare (${st.steps} steps: the cover, 7 chapters, the way in)`);
     ok(st.named.length === 0, `the story names no economy${st.named.length ? `: ${st.named.join(', ')}` : ''}`);
-    ok(st.hh === 30 && /high tariffs are the rule: 30 of 38/.test(st.group) && /only 3 tariffs are that high/.test(st.group),
-        `story: ${st.hh} economies in the high need · high tariff corner, 30 of 38 vs 3 of 31 (the dashboard's scatter group)`);
-    ok(/5\.2×/.test(st.hero) && /\$4\.82/.test(st.hero) && /\$1\.06/.test(st.hero) && /\$871 million/.test(st.hero), 'story claim: 5.2×, $4.82 vs $1.06 per $100 imported, $871 million');
+    ok(st.hh === 26 && /high tariffs are the rule: 26 of 38/.test(st.group) && /only 2 tariffs are that high/.test(st.group),
+        `story: ${st.hh} economies in the high need · high tariff corner, 26 of 38 vs 2 of the best-access economies (the EU counted once)`);
+    ok(/UN 2026 Water Conference/.test(st.hero) && /7 in 10/.test(st.hero) && /6\.4%/.test(st.hero) && /2\.7%/.test(st.hero) && /\$871 million/.test(st.hero),
+        'story cover: the conference, 7 in 10 people, 6.4% vs 2.7%, $871 million');
     const vq = validation.need_quartile_median_tariff;
-    ok(st.f.stairs.every((v, i) => Math.abs(v - vq[i]) < 0.06), `story staircase = pipeline need-quartile medians (${st.f.stairs.map(v => v.toFixed(2)).join(' / ')} vs ${vq.join(' / ')})`);
+    ok(st.f.stairs.every((v, i) => Math.abs(v - vq[i]) < 0.06) && st.f.nPts === validation.need_tariff_n && st.f.nEU === 27,
+        `story staircase = pipeline need-quartile medians, the EU once (${st.f.stairs.map(v => v.toFixed(2)).join(' / ')} vs ${vq.join(' / ')}, ${st.f.nPts} economies)`);
+    const vp = validation.people_without_2024, near = (a, b) => Math.abs(a - b) / b < 1e-6;
+    ok(near(st.f.people.total, vp.total) && near(st.f.people.high, vp.high_need) && near(st.f.people.above, vp.above_median_tariff) && near(st.f.groupPeople, vp.high_need_high_tariff),
+        `story: people without safely managed water = pipeline (${(st.f.people.total / 1e9).toFixed(2)} bn, ${(st.f.people.high / 1e9).toFixed(2)} bn in the highest-need, ${Math.round(st.f.people.aboveShare)}% above the median tariff)`);
+    ok(/1\.2 billion people lack safely managed drinking water in the 40 economies where most go without it/.test(st.need) && /worldwide, 2\.0 billion people lack it/.test(st.need),
+        'story: the need chapter counts people (1.2 billion in the 40, 2.0 billion worldwide)');
+    ok(st.cover.join('|') === 'Chapter 3 ↓|Chapter 3 ↓|Chapter 6 ↓', `story cover: each figure opens the chapter behind it (${st.cover.join(', ')})`);
+    // The equipment chapter: imports per person = the pipeline's (the median economy, the EU's members counted once)
+    {
+        const vp = validation.imports_per_person_2024, g = vp.growth_since_2010, f = st.f;
+        const same = (a, b) => a && Math.abs(a.median - b.median) < 1e-3 && a.n === b.n;
+        ok(f.pp && same(f.pp.low, vp.best_access) && same(f.pp.world, vp.world) && same(f.pp.high, vp.high_need) && same(f.pp.ldc, vp.ldc)
+            && Math.abs(f.growth.high - g.high_need) < 1e-3 && Math.abs(f.growth.rest - g.high_need_without_top2) < 1e-3 && Math.abs(f.growth.top2 / 100 - g.high_need_top2_share) < 1e-3,
+            `story: imports per person = pipeline (best access $${f.pp?.low.median.toFixed(1)}, world $${f.pp?.world.median.toFixed(1)}, highest-need $${f.pp?.high.median.toFixed(2)}, LDCs $${f.pp?.ldc.median.toFixed(2)})`);
+        ok(/\$5\.6 per person a year, against \$133 where access is best/.test(st.trade) && /80% of it goes to two large economies/.test(st.trade) && /1\.6 times as much/.test(st.trade),
+            'story: the equipment chapter: $5.6 against $133 per person, the growth with its concentration disclosed');
+    }
+    ok(/maintenance parts and consumables/.test(st.unctad) && /UNCTAD/.test(st.unctad) && /sdgs\.un\.org/.test(st.unctadLink || ''),
+        'story: the conference chapter quotes UNCTAD\'s input and links to it');
+    ok(st.shares === 8 && st.abbr >= 2 && /two large economies account for 40%/.test(st.walls) && /7 in 10 of the people/.test(st.walls),
+        `story: every chapter but the last can be shared (${st.shares}), MFN and HS explained in place, the 7-in-10 breakdown disclosed by share`);
     ok(Math.abs(st.f.dutyHi - validation.duty_2024_MFN.high_need_importers) < 1 && st.f.nHigh === 40, `story: ${st.f.nHigh} highest-need economies paid $${(st.f.dutyHi / 1e6).toFixed(1)}M (pipeline)`);
     ok(Math.round(st.f.impShare) === 7 && Math.round(st.f.dutyShare) === 13, `story: they buy ${st.f.impShare.toFixed(1)}% of the equipment and pay ${st.f.dutyShare.toFixed(1)}% of the duties`);
     ok(Math.abs(st.f.per.high.duty - validation.duty_2024_MFN.high_need_importers) < 1 && Math.abs(st.f.per.world.duty - validation.duty_2024_MFN.total) < 1,
         `story: duties per $100 imported = pipeline duties ÷ imports (world $${st.f.per.world.per100.toFixed(2)}, highest-need $${st.f.per.high.per100.toFixed(2)})`);
-    ok(/least developed countries pay \$6\.75 in duties on every \$100/.test(st.ldc) && /\$1 of every \$16/.test(st.ldc) && /6\.4 times the rate/.test(st.ldc),
-        `story: the least developed countries pay $${st.f.per.ldc.per100.toFixed(2)} on every $100 (1 in 16 dollars, 6.4× the best-access rate)`);
-    ok(/pay twice their share/.test(st.pays) && /\$680 million less a year/.test(st.pays) && /Two large importers account for 70%/.test(st.pays),
-        'story: who pays: twice their share, $680 million at the best-access rate, the two largest payers disclosed as a share');
+    ok(/least developed countries, home to .* paid \$6\.75 on every \$100/.test(st.pays) && /\$1 of every \$16/.test(st.pays) && /6\.4 times the rate/.test(st.pays),
+        `story: who pays: the least developed countries pay $${st.f.per.ldc.per100.toFixed(2)} on every $100 (1 in 16 dollars, 6.4× the best-access rate)`);
+    ok(/pay twice their share of the duties: \$871 million a year/.test(st.pays) && /\$680 million less a year/.test(st.pays) && /Two large importers account for 70%/.test(st.pays),
+        'story: who pays: twice their share, $871 million, $680 million at the best-access rate, the two largest payers disclosed as a share');
     ok(st.f.nWater === validation.water_countries && st.f.nNoData === 243 - validation.water_countries, `story: ${st.f.nNoData} economies on the map have no WHO/UNICEF estimate (hatched)`);
-    ok(/Spare parts/.test(st.parts) && /compressor & fan parts/.test(st.parts), 'story: the spare-parts chapter names the parts and their tariffs');
+    {
+        const po = validation.tariff_gap_sensitivity.parts_only.quartile_median_tariff, mo = validation.tariff_gap_sensitivity.machines_only.quartile_median_tariff, pm = st.f.pm;
+        const near2 = (a, b) => Math.abs(a - b) < 0.06;
+        ok(pm && near2(pm.parts[0], po[0]) && near2(pm.parts[1], po[3]) && near2(pm.machines[0], mo[0]) && near2(pm.machines[1], mo[3])
+            && /spare parts face a median tariff of 6\.7%, nearly as high as on the machines they keep running \(7\.4%\)/.test(st.parts),
+            `story: spare parts against machines = pipeline (least access ${pm?.parts[1].toFixed(2)} vs ${pm?.machines[1].toFixed(2)}, best ${pm?.parts[0].toFixed(2)} vs ${pm?.machines[0].toFixed(2)})`);
+    }
     {
         // Map data: special areas take the colour of the economy named by their colour-code; Jammu and Kashmir is neutral
         const px = await page.evaluate(() => {
@@ -303,18 +380,32 @@ await page.waitForFunction(() => /5\.2×.*\$4\.82.*\$871 million/s.test(document
         });
         ok(px.arunachal === px.india && px.kashmir !== px.india, `map data: Arunachal Pradesh in India's colour, Jammu and Kashmir neutral (${px.arunachal} / ${px.india} / ${px.kashmir})`);
     }
+    // The equipment chapter: one circle per economy (imports per person, one colour), no arcs
+    await page.evaluate(() => { const sc = document.querySelector('.st-scroll'); sc.scrollTop = document.querySelector('.st-step[data-kind="trade"]').offsetTop; });
+    await page.waitForTimeout(2500);
+    ok(await page.evaluate(() => window.__STATE.storyNodes === 'perPerson' && window.Map3D.nodeGroup.visible && window.__STATE.filteredFlows.length === 0
+        && window.Map3D.nodeGroup.children.filter(o => o.userData.iso).length > 120),
+        'the equipment chapter: circles = imports per person for every economy of 1 million people or more, no arcs');
     await page.evaluate(() => { const sc = document.querySelector('.st-scroll'); sc.scrollTop = document.querySelectorAll('.st-step')[3].offsetTop; });
     await page.waitForTimeout(2500);
     ok(await page.evaluate(() => window.__STATE.view === '3d' && document.body.dataset.chapter === 'walls'), 'scrolling to chapter 3 raises the tariff walls (3D)');
     await page.evaluate(() => { const sc = document.querySelector('.st-scroll'); sc.scrollTop = document.querySelector('.st-step[data-kind="group"]').offsetTop; });
     await page.waitForTimeout(2500);
-    ok(await page.evaluate(() => window.__STATE.view === '2d' && window.__STATE.importerNeed === 'high' && window.Map3D.nodeGroup.visible && document.querySelectorAll('.st-step.on .sc-d.hh').length === 30),
-        'the 30-economies chapter: 2D, circles for the highest-need importers only, 30 dots in the corner');
-    await page.evaluate(() => { const sc = document.querySelector('.st-scroll'); sc.scrollTop = document.querySelector('.st-step[data-kind="ldc"]').offsetTop; });
+    ok(await page.evaluate(() => window.__STATE.view === '2d' && window.__STATE.importerNeed === 'high' && window.Map3D.nodeGroup.visible && document.querySelectorAll('.st-step.on .sc-d.hh').length === 26),
+        'the 26-economies chapter: 2D, circles for the highest-need importers only, 26 dots in the corner');
+    await page.evaluate(() => { const sc = document.querySelector('.st-scroll'); sc.scrollTop = document.querySelector('.st-step[data-kind="parts"]').offsetTop; });
     await page.waitForTimeout(2500);
-    ok(await page.evaluate(() => window.__STATE.view === '2d' && window.__STATE.importerNeed === 'ldc' && window.Map3D.nodeGroup.visible
-        && Object.keys(window.__STATE.importerStats).length > 30 && Object.keys(window.__STATE.importerStats).every(iso => window.__STATE.countries[iso].ldc)),
-        'the LDC chapter: 2D, circles for the least developed countries only');
+    ok(await page.evaluate(() => window.__STATE.view === '3d' && window.__STATE.product === 'parts' && Object.values(window.__STATE.tariffView).every(t => t.n <= 3)),
+        'the spare-parts chapter: the walls of the three parts codes');
+    // Who pays: circles for the highest-need importers only, no arcs; the cover's duties figure opens this chapter
+    await page.evaluate(() => { document.querySelector('.st-scroll').scrollTop = 0; });
+    await page.waitForTimeout(1200);
+    await page.click('.st-hero [data-st-go="pays"]');
+    await page.waitForTimeout(3000);
+    ok(await page.evaluate(() => document.body.dataset.chapter === 'pays' && window.__STATE.view === '2d' && window.__STATE.importerNeed === 'high' && window.Map3D.nodeGroup.visible
+        && window.__STATE.filteredFlows.length === 0 && window.__STATE.storyNodes === 'duty'
+        && Object.keys(window.__STATE.importerStats).length > 30 && Object.keys(window.__STATE.importerStats).every(iso => window.__STATE.water[iso]?.without >= window.__Data.highNeedThreshold())),
+        'the cover duties figure opens "Who pays": 2D, circles for the highest-need importers only, no arcs');
     // The last chapter: find an economy, land on its profile in the explorer
     await page.evaluate(() => { const sc = document.querySelector('.st-scroll'); sc.scrollTop = sc.scrollHeight; });
     await page.waitForTimeout(1500);
@@ -331,6 +422,13 @@ await page.waitForFunction(() => /5\.2×.*\$4\.82.*\$871 million/s.test(document
     await page.click('#story-btn');
     await page.waitForTimeout(800);
     ok(await page.evaluate(() => document.body.classList.contains('story') && location.hash === ''), 'Story button opens the story again');
+    // A chapter's own link (#story=N): the story opens on that chapter, and the address is bare again
+    await page.goto('about:blank');
+    await page.goto(BASE + '#story=4');
+    await page.waitForFunction(() => window.__wwtReady === true, null, { timeout: 60000 });
+    await page.waitForTimeout(2500);
+    ok(await page.evaluate(() => document.body.classList.contains('story') && document.body.dataset.chapter === 'group'
+        && document.querySelector('.st-step.on')?.dataset.step === '4' && location.hash === ''), 'a chapter link (#story=4) opens the story on that chapter, the address bare');
 }
 
 await browser.close();

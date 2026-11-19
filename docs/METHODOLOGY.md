@@ -22,6 +22,9 @@ dashboard speaks of *WWT-related goods*. The grouping is a proposal. It is defin
 - Code harmonisation: Comtrade/WITS codes 842→840 (USA), 251→250 (FRA), 579→578 (NOR), 699→356 (IND), 757→756 (CHE), 490→158 (Taiwan Province of China).
 - **Mirror reconciliation**: for each exporter, importer, HS code and year, the importer-reported import value (CIF) is used where it is positive.
   Otherwise the exporter-reported export value (FOB) is used. 97.4% of the value is importer-reported.
+  Per importer, `countries.json` keeps `mirror`: the share of its 2024 imports known only from the exporters' reports. Most least developed
+  countries had not reported 2024 to Comtrade when the data were extracted (median share 100%), so their 2024 figures rest on mirror data;
+  the profile says so when the share is 10% or more.
 - Arcs are **gross directed flows**. They are not netted as in the SHC monitor, because tariffs apply to gross imports.
 - **High-need importers** switch: keeps only flows into economies in the global top quarter of need (JMP).
 - Display threshold: the SHC adaptive rule (at most 40 arcs, with a floor of $10M globally or $1M for a region, lower for country selections).
@@ -58,7 +61,8 @@ size = estimated duties paid (minimum radius `VIEW3D.circleMinRadius2d`). Econom
 The "high need · high tariff" group (`Data.burden`: need at or above the cut-off of the *Importers: High need* switch, i.e. the top quarter of the 158 economies with a JMP
 estimate (52.2%, about a majority), and a tariff above the median economy `TARIFF_SCALE.median`, i.e. the red side of the colour scale; economies with both) is not a map colour; it drives the shaded corner of the analysis scatter and the list below it.
 The thresholds are relative, not policy standards (the WTO/WITS "international tariff peak" of 15 % applies to single tariff lines, and no economy reaches it as a simple average).
-The panel reports how many economies stay in the group with a stricter tariff cut (top quarter of tariffs); for all 16 goods, 2024: 30 economies (MFN) and 21 of them remain; with AHS 28 and 23.
+With the median economy counted with the EU once (4.03%, section 5), the group holds 26 of the 38 highest-need economies with a tariff (all 16 goods, MFN, 2024),
+home to 928 million people without safely managed drinking water.
 The scatter uses linear axes, a dashed line at the median tariff (the colour centre), a tooltip per dot, and states which economies lack a
 water estimate (and therefore cannot be placed).
 
@@ -68,16 +72,60 @@ WHO/UNICEF JMP, indicator `WSH_WATER_SAFELY_MANAGED`, national total, latest yea
 Need = 100 − % using safely managed drinking-water services. There are 158 economies with an estimate.
 Some large economies (for example China, Kenya and Australia) have no safely-managed estimate. They are shown with a grey diagonal hatch, not a flat colour, so that "no data" can never be read as "low need" (the flat light grey was almost identical to the low-need / low-tariff class).
 
+**People.** People without safely managed drinking water = 2024 population (UN World Population Prospects 2024, medium variant,
+`data/raw/wpp2024_population.csv`, in `countries.json` as `pop`) × the JMP share. Only the 158 economies with an estimate can be counted,
+so the totals are a floor: 1.98 billion people, 1.16 billion of them in the 40 highest-need economies; 70% of the people counted in economies
+with a tariff live where it is above the median economy's (two large economies account for 40% of them). Checked in `validation.json`
+(`people_without_2024`).
+
+**Imports per person** (the story's chapter 2): an economy's imports of the 16 goods from all partners in 2024 ÷ its 2024 population
+(`Data.perPerson`). An economy whose trade is recorded under a partner's (a territory, or a micro-state in a customs union with a
+neighbour, e.g. Liechtenstein, Monaco, Puerto Rico) reports no imports of its own and is left out rather than counted as zero.
+A group's figure is the **median economy** (`Data.perPersonMedian`), not total ÷ population, so that the two largest importers among the
+highest-need economies do not set it; the EU's members in a group count as one (their imports ÷ their population).
+2024: best-access quarter $133 (18 economies, the EU's 17 members there as one), world $21.7 (197), the 40 highest-need economies $5.6,
+the 43 LDCs $2.8. The highest-need economies' imports grew 2.6× since 2010, but 80% of their 2024 imports go to two large
+economies; the other 38 grew 1.6×, against 1.9× for the world. Some of these goods also serve industry, so the figures measure the
+equipment available, not water use alone. On the story's map: circles sized by imports per person (economies of 1 million people or
+more, capped at $300; `VIEW3D.perPerson*`). Checked in `validation.json` (`imports_per_person_2024`).
+
 ## 5. Core indicator: tariffs by need quarter
 
 Economies with both a tariff and a need estimate are ranked by need. The median tariff of the top quarter (≥ Q3)
 is compared with that of the bottom quarter (≤ Q1). This is recomputed for the selected goods, tariff measure and region.
 
-| Global, all 16 goods, MFN | Q1 (low need) | Q2 | Q3 | Q4 (high need) |
-|---|---|---|---|---|
-| Median MFN tariff | 1.23% | 2.18% | 3.11% | 6.40% |
+**The European Union counts once** in every comparison across economies (`Data.units` in `src/data.js`, `unit_pts` in the pipeline):
+the need quarters, the median economy that centres the colour scale (4.03% instead of 3.53%) and the story's scatter. Its 27 members apply one
+common external tariff (1.23% on these goods); counted one by one they filled 19 of the 34 places of the best-access quarter with the same
+rate. The EU's need is the share of the EU population without safely managed drinking water (population-weighted, 2.8%). Duties are still
+computed per member (they are what each member pays), and intra-EU trade stays duty-free.
 
-Spearman rank correlation between need and MFN tariff: 0.51 (n = 135).
+| Global, all 16 goods, MFN (EU once, 109 economies) | Q1 (low need) | Q2 | Q3 | Q4 (high need) |
+|---|---|---|---|---|
+| Median MFN tariff | 2.68% | 2.51% | 3.57% | 6.41% |
+
+Spearman rank correlation between need and MFN tariff: 0.43 (n = 109).
+
+How much the gap depends on the counting and on the goods (`validation.json`, `tariff_gap_sensitivity`):
+
+| Counting | Economies | Q4 | Q1 | Ratio | Spearman |
+|---|---|---|---|---|---|
+| EU once, 16 goods (the dashboard) | 109 | 6.41% | 2.68% | 2.4× | 0.43 |
+| EU members one by one | 135 | 6.40% | 1.23% | 5.2× | 0.51 |
+| EU once, tariff year 2020 or later | 101 | 6.41% | 2.68% | 2.4× | 0.46 |
+| EU once, without monitoring & control (10 goods) | 109 | 7.25% | 3.14% | 2.3× | 0.37 |
+| EU once, filtration, aeration and process (7 goods) | 109 | 7.86% | 2.91% | 2.7× | 0.42 |
+| EU once, spare parts only (3 goods) | 109 | 6.67% | 2.66% | 2.5× | 0.38 |
+| EU once, the machines of those parts (5 goods) | 107 | 7.40% | 4.00% | 1.9× | 0.29 |
+
+Spare parts against machines (the story's chapter 5; `SETS` in `src/data.js`): the parts of pumps, of compressors and fans, and of filters
+(HS 841391, 841490, 842199) against those machines (HS 841350, 841370, 841440, 841480, 842121). Where access is least, parts face 6.7%,
+nearly as much as the machines (7.4%); where it is best, 2.7% against 4.0%. Instrument parts (HS 902790) are left out, as their instruments
+(monitoring and control) are not among the machines compared.
+
+The direction holds however it is counted; the size of the gap depends mostly on the EU. Treating trade inside other customs unions
+(SACU, EAC, ECOWAS, CEMAC, GCC, EAEU, Mercosur, Andean Community) as duty-free would lower the 2024 duty estimate by 0.8% (0.1% for the
+highest-need economies), so it is not modelled.
 
 ## 6. Map geometry
 
@@ -87,7 +135,7 @@ Spearman rank correlation between need and MFN tariff: 0.51 (n = 135).
 - **Walls**: each economy's outline is projected to Equal Earth unit coordinates, pulled 0.0035 units inwards (shapely `buffer(-d)`)
   so that neighbours do not share a line, and simplified. Economies too small to survive the inset (78, mostly SIDS and territories)
   get a symbolic 9-sided ring around their label point.
-- Wall height is linear in the tariff up to a 20% cap. Colour is diverging around the **median economy** for the selected goods and measure (all economies with data; 3.53% for all 16 goods, MFN): UN blue below, neutral grey at the median, UNCTAD red above, dark red at the 20% cap (`TARIFF_SCALE`, recomputed in `Data.computeTariffView`). Height stays the absolute tariff.
+- Wall height is linear in the tariff up to a 20% cap. Colour is diverging around the **median economy** for the selected goods and measure (all economies with data, the EU counted once; 4.03% for all 16 goods, MFN): UN blue below, neutral grey at the median, UNCTAD red above, dark red at the 20% cap (`TARIFF_SCALE`, recomputed in `Data.computeTariffView`). Height stays the absolute tariff.
   Opacity also increases with the tariff, so low-tariff walls recede.
 - **Longitude offset**: the UN TopoJSON is stored relative to a central meridian of ~11.31°E. Label points and other real
   coordinates are rotated by `CONFIG.geoLonOffset` before projection (measured on Cap-Vert −11.298, Cape Agulhas −11.311).
@@ -97,4 +145,12 @@ Spearman rank correlation between need and MFN tariff: 0.51 (n = 135).
 - The tariff is a single snapshot (latest year). Only trade flows change during the year animation.
 - Simple averages give equal weight to each HS line, whatever its importance in WWT projects.
 - Dual-use HS codes overstate WWT-specific trade.
-- Mirror values mix CIF (importer) and FOB (exporter) valuations.
+- Mirror values mix CIF (importer) and FOB (exporter) valuations; for economies that have not yet reported the latest year (most LDCs for 2024), duties computed on FOB values are slightly low.
+
+## 8. Release and data package
+
+`CONFIG.release` (footer, methodology, image exports) and `RELEASE` in `scripts/process_wwt.py` name the version (1.0, November 2026).
+The pipeline writes `public/data/download/wwt-dashboard-data.zip` (Export → Data package): `economies.csv` (need, population, people
+without safely managed drinking water, MFN average and tariff year, 2024 imports and exports, estimated duties at MFN rates, mirror share),
+`tariffs_mfn_hs6.csv`, `products.csv` and a `README.txt` data dictionary. Entries carry a fixed date, so the file is byte-identical on every
+run. Bilateral trade is not repackaged: it is UN Comtrade's data, and the explorer's Trade flows (CSV) export gives the corridors of any view.

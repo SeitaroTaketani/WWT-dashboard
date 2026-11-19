@@ -18,7 +18,9 @@
     padding: 9px 0 8px;
   }
 
-  .header-logo { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+  // UNCTAD's logo (unctad.org), then a hairline, then the title
+  picture { display: flex; flex-shrink: 0; }
+  .header-logo { height: 36px; width: auto; flex-shrink: 0; padding-right: 14px; margin-right: 4px; border-right: 1px solid @rule-soft; }
 
   .header-text {
     min-width: 0;
@@ -72,6 +74,7 @@
 .export-opt {
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; cursor: pointer;
   padding: 7px 12px; border: 0; border-radius: 0; background: transparent; font-family: @font-family; transition: background 0.12s;
+  box-sizing: border-box; text-decoration: none;      // the data package is a link (<a download>), drawn like the buttons
   &:hover, &:focus-visible { background: @unblue-bg; outline: none; .export-opt-title { color: @unblue-dark; } }
 }
 .export-opt-title { font-size: 12.5px; font-weight: 600; color: @ungrey-dark; transition: color 0.12s; }

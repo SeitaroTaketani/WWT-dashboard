@@ -10,10 +10,16 @@ const vendorChunk = (id) => {
     return undefined;
 };
 
+// Link previews need absolute URLs: the address the site is published at (override with SITE_URL=… when it moves,
+// e.g. to unctad.org). Must end with a slash.
+const SITE_URL = (process.env.SITE_URL || 'https://seitarotaketani.github.io/WWT-dashboard/').replace(/\/?$/, '/');
+const siteUrl = { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', SITE_URL) };
+
 export default defineConfig({
     base: './',
     root: '.',
     publicDir: 'public',
+    plugins: [siteUrl],
     server: { port: 5174 },
     build: {
         outDir: 'dist',
