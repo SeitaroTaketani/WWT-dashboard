@@ -293,11 +293,8 @@ export const Story = {
                     <span class="c-hi">red</span> above the ${pct(f.median)} median and <span class="c-lo">blue</span> below.
                     ${inTen} of the people without safely managed drinking water live where the tariff is above the median.</p>
                 <div class="st-chart st-stairs">${this._stairs(f)}</div>
-                <p class="st-foot">Median MFN tariff in the quarter of the ${f.nPts} economies with both figures where access is best, and in the quarter where it is least:
-                    ${FMT.x(f.gap)} as high. The two quarters in between: ${pct(f.stairs[1])} and ${pct(f.stairs[2])}.
-                    ${f.nEU ? `The ${f.nEU} members of the European Union apply one common tariff and count as one.` : ''}
-                    Of the ${ppl(f.people.withT)} people without safely managed drinking water counted where the tariff is known, ${share(f.people.aboveShare)} live where it is
-                    above the median; two large economies account for ${share(f.people.top2)} of them.</p>` },
+                <p class="st-foot">Source: UNCTAD calculations based on WITS/TRAINS (latest MFN tariffs, ${f.tYear} for ${f.nTYear * 2 > f.nTariff ? 'most' : f.nTYear} economies)
+                    and WHO/UNICEF JMP 2024. Simple average over 16 water-treatment products (HS 6-digit)${f.nEU ? '; the EU counted as one' : ''}.</p>` },
             f.group.n && {   // 4 · who they are: the high need · high tariff economies
                 kind: 'group', title: `${f.group.n} economies`, html: `
                 <h2>For the highest-need economies, high tariffs are the rule: ${num(f.group.n, 'int', f.group.n)} of ${f.group.of}</h2>

@@ -429,8 +429,9 @@ const refFigures = await storyFigures();
     }
     ok(/maintenance parts and consumables/.test(st.unctad) && /UNCTAD/.test(st.unctad) && /sdgs\.un\.org/.test(st.unctadLink || ''),
         'story: the conference chapter quotes UNCTAD\'s input and links to it');
-    ok(st.shares === 8 && st.abbr >= 2 && /two large economies account for 40%/.test(st.walls) && /7 in 10 of the people/.test(st.walls),
-        `story: every chapter but the last can be shared (${st.shares}), MFN and HS explained in place, the 7-in-10 breakdown disclosed by share`);
+    ok(st.shares === 8 && st.abbr >= 2 && /7 in 10 of the people/.test(st.walls)
+        && /Source: UNCTAD calculations based on WITS\/TRAINS \(latest MFN tariffs, 2023 for most economies\) and WHO\/UNICEF JMP 2024\. Simple average over 16 water-treatment products \(HS 6-digit\); the EU counted as one\./.test(st.walls),
+        `story: every chapter but the last can be shared (${st.shares}), MFN and HS explained in place, the tariff chapter ends on its one-line source`);
     ok(Math.abs(st.f.dutyHi - validation.duty_2024_MFN.high_need_importers) < 1 && st.f.nHigh === 40, `story: ${st.f.nHigh} highest-need economies paid $${(st.f.dutyHi / 1e6).toFixed(1)}M (pipeline)`);
     ok(Math.round(st.f.impShare) === 7 && Math.round(st.f.dutyShare) === 13, `story: they buy ${st.f.impShare.toFixed(1)}% of the equipment and pay ${st.f.dutyShare.toFixed(1)}% of the duties`);
     ok(Math.abs(st.f.per.high.duty - validation.duty_2024_MFN.high_need_importers) < 1 && Math.abs(st.f.per.world.duty - validation.duty_2024_MFN.total) < 1,
