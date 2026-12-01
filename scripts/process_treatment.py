@@ -10,7 +10,8 @@ Inputs (data/raw; see data/raw/README.md for sources and the extract scripts):
   public/assets/worldmap-economies-4326.topo.json  the UN map: plants and cities belong to the economy they lie in
 
 Outputs (public/data/treatment/):
-  summary.json      per economy, region and the world: people, plants by level of treatment, people they serve
+  summary.json      per economy, region and the world: people, plants by level of treatment, people they serve, and
+                    the share of people with no plant on record within 10 km (`far`, from the GHS-POP cells)
   plants.json       every plant counted (columns: lon, lat, people served, level, quality of that figure, economy)
   cities.json       every urban centre (columns), with the plants on record within its reach
   grid/<ISO3>.bin   the economy's population grid; grid/world.bin the world's (format: write_grid)
@@ -105,13 +106,14 @@ def locate(tree, owner, lon, lat):
     return [owner[i] if i >= 0 else None for i in res], int((res < 0).sum())
 
 
-def write_grid(path, lon0, lat0, step_deg, cols, rows, pops, eco=None, small=False):
+def write_grid(path, lon0, lat0, step_deg, cols, rows, pops, eco=None, small=False, far=None):
     """Little-endian: float64 lon0 (west edge of column 0), float64 lat0 (north edge of row 0), float64 cell size (°),
     uint32 n, uint32 flags; then uint16 column[n], uint16 row[n], float32 people[n] and, with flag 1, uint16 economy[n]
     (index in plants.json `isos`, 65535 = none). Flag 2 (`small`: a city's window, under 256 cells a side) instead:
-    float32 people[n], uint8 column[n], uint8 row[n] (people first, so they stay 4-byte aligned)."""
+    float32 people[n], uint8 column[n], uint8 row[n] (people first, so they stay 4-byte aligned). Flag 4 (`far`) adds,
+    last, uint8 far[n]: the share of the cell's people with no plant on record within 10 km, in 255ths."""
     c0, r0 = int(cols.min()), int(rows.min())
-    flags = int(eco is not None) | (2 if small else 0)
+    flags = int(eco is not None) | (2 if small else 0) | (4 if far is not None else 0)
     with open(path, 'wb') as f:
         f.write(struct.pack('<dddII', lon0 + c0 * step_deg, lat0 - r0 * step_deg, step_deg, len(cols), flags))
         if small:
@@ -124,6 +126,8 @@ def write_grid(path, lon0, lat0, step_deg, cols, rows, pops, eco=None, small=Fal
             f.write(pops.astype('<f4').tobytes())
             if eco is not None:
                 f.write(eco.astype('<u2').tobytes())
+        if far is not None:
+            f.write(np.asarray(far).astype('u1').tobytes())
     return os.path.getsize(path)
 
 
@@ -195,15 +199,19 @@ def main():
     # ── Population grids ─────────────────────────────────────────────────────
     z = np.load(os.path.join(RAW, 'ghs_pop_2025_grids.npz'))
     lon0, lat0, res = float(z['lon0']), float(z['lat0']), float(z['res'])
-    grid, grid_bytes = {}, 0
+    reach_km = int(z['reach_km'])
+    grid, grid_bytes, reach = {}, 0, {}
     for i, iso in enumerate(z['isos'].tolist()):
+        # GHS-POP people and those with no plant on record within reach_km (all cells); per cell, their share in 255ths
+        reach[iso] = (float(z['total'][i]), float(z['far_total'][i]))
         a, n = int(z['off'][i]), int(z['len'][i])
-        r, c, p = z['r'][a:a + n], z['c'][a:a + n], z['pop'][a:a + n]
+        r, c, p, fr = z['r'][a:a + n], z['c'][a:a + n], z['pop'][a:a + n], z['far'][a:a + n]
         keep = p >= MIN_CELL_POP
         if not keep.any():
             continue
         step = int(z['step'][i]) * res
-        grid_bytes += write_grid(os.path.join(OUT, 'grid', f'{iso}.bin'), lon0, lat0, step, c[keep], r[keep], p[keep])
+        grid_bytes += write_grid(os.path.join(OUT, 'grid', f'{iso}.bin'), lon0, lat0, step, c[keep], r[keep], p[keep],
+                                 far=fr[keep])
         grid[iso] = {'km': round(step * 111.32, 1), 'cells': int(keep.sum()), 'ghs': int(round(float(z['total'][i])))}
     # the world grid, each cell with the economy its centre lies in (so a region shows only its own people)
     wk = z['world_pop'] >= MIN_CELL_POP
@@ -211,7 +219,8 @@ def main():
     wc, wr = z['world_c'][wk], z['world_r'][wk]
     weco, _ = locate(tree, owner, lon0 + (wc + 0.5) * wstep, lat0 - (wr + 0.5) * wstep)
     weco = np.array([ix.get(k, 65535) if isinstance(k, str) else 65535 for k in weco])
-    grid_bytes += write_grid(os.path.join(OUT, 'grid', 'world.bin'), lon0, lat0, wstep, wc, wr, z['world_pop'][wk], weco)
+    grid_bytes += write_grid(os.path.join(OUT, 'grid', 'world.bin'), lon0, lat0, wstep, wc, wr, z['world_pop'][wk], weco,
+                             far=z['world_far'][wk])
 
     # ── 1 km cells around cities (scripts/extract_citycells.py), loaded when the page zooms in on one ──
     city_dir = os.path.join(OUT, 'city')
@@ -228,7 +237,8 @@ def main():
             rows = cz['r'][a:a + n].astype(np.int64) + int(cz['r0'][i])
             cols = cz['c'][a:a + n].astype(np.int64) + int(cz['c0'][i])
             tile_bytes += write_grid(os.path.join(city_dir, f'{cid}.bin'), float(cz['lon0']), float(cz['lat0']),
-                                     int(cz['step'][i]) * float(cz['res']), cols, rows, cz['pop'][a:a + n], small=True)
+                                     int(cz['step'][i]) * float(cz['res']), cols, rows, cz['pop'][a:a + n], small=True,
+                                     far=cz['far'][a:a + n])
             tiles.add(cid)
             tile_cells += n
     cities['g'] = [int(i) if int(i) in tiles else 0 for i in uc.id]     # its file city/<g>.bin; 0 = none
@@ -239,13 +249,18 @@ def main():
 
     def summarise(keys):
         """People, plants and people served for a set of economies; served is capped at the population of each
-        economy (European records are population equivalents, which include industry)."""
+        economy (European records are population equivalents, which include industry). far: the share of people with
+        no plant on record within reach_km, each economy's GHS-POP share applied to its UN population."""
         people = served = 0
         n, by, q = [0, 0, 0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]
+        far_people = far_base = 0.0
         for k in keys:
             if k not in pop:
                 continue
             people += pop[k]
+            if reach.get(k, (0, 0))[0] > 0:
+                far_people += pop[k] * reach[k][1] / reach[k][0]
+                far_base += pop[k]
             if k not in by_iso.groups:
                 continue
             g = by_iso.get_group(k)
@@ -263,6 +278,7 @@ def main():
             'plants': n, 'by': [round(100 * b / people, 1) if people else 0 for b in by],
             # how the people-served figures were obtained: reported as people, as population equivalents, estimated
             'q': [round(100 * x / served) if served else 0 for x in (q[0], q[1], q[2] + q[3])],
+            'far': round(100 * far_people / far_base, 1) if far_base else None, 'farPop': int(round(far_people)),
         }
 
     economies = {}
@@ -283,7 +299,7 @@ def main():
     regions = {r: summarise([k for k in pop if region.get(k) == r]) for r in M49_CONTINENT}
     world = summarise(list(pop))
     world['plantsNoEconomy'] = report['plants_in_no_economy']
-    summary = {'levels': LEVELS, 'world': world, 'regions': regions, 'economies': economies}
+    summary = {'levels': LEVELS, 'reachKm': reach_km, 'world': world, 'regions': regions, 'economies': economies}
 
     sizes = {'summary.json': dump('summary.json', summary), 'plants.json': dump('plants.json', plants),
              'cities.json': dump('cities.json', cities), 'grid/*.bin': grid_bytes, 'city/*.bin': tile_bytes}
@@ -292,11 +308,14 @@ def main():
     ldc = [k for k, v in countries.items() if v.get('ldc') and k in pop]
     report.update({
         'plants_counted': len(hw), 'plants_by_level': world['plants'],
-        'world': {k: world[k] for k in ('pop', 'served', 'share', 'by', 'q')},
+        'world': {k: world[k] for k in ('pop', 'served', 'share', 'by', 'q', 'far', 'farPop')},
         'regions': {r: {'share': v['share'], 'plants': sum(v['plants'])} for r, v in regions.items()},
         'ldc': summarise(ldc) | {'economies': len(ldc), 'with_a_plant': sum(1 for k in ldc if k in by_iso.groups)},
         'economies_with_people': len(pop), 'economies_with_a_plant': sum(1 for k in pop if k in by_iso.groups),
         'spot_share': {k: economies[k]['share'] for k in ('DZA', 'ETH', 'DEU', 'USA', 'IND', 'BRA', 'NGA', 'CHN')},
+        # the share of people with no plant on record within reach_km (GHS-POP cells of 30")
+        'far': {'km': reach_km, 'world': world['far'], 'regions': {r: v['far'] for r, v in regions.items()},
+                'spot': {k: economies[k]['far'] for k in ('DZA', 'ETH', 'DEU', 'USA', 'IND', 'BRA', 'NGA', 'CHN')}},
         'cities': len(uc), 'cities_in_no_economy': int(uc.iso.isna().sum()),
         'cities_1m_without_a_plant_in_reach': int(((uc['pop'] >= 1e6) & (uc.n == 0)).sum()),
         'grid_cells': sum(v['cells'] for v in grid.values()),

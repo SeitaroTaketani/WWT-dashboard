@@ -23,6 +23,8 @@ body:not(.has-focus) #dir-group { display: none; }
 body.has-focus #into-group, body.has-focus #show-group { display: none; }
 body.tab-race #race-opts { display: flex; }
 body.tab-compare #compare-opts { display: flex; }
+// colour and size wrap as two whole groups; the views keep their one line
+.stage-top { #compare-opts { flex-wrap: wrap; row-gap: 0; .tb-seg { flex-wrap: nowrap; } } .stage-r { flex-shrink: 0; } }
 body.tab-race .lens-fld, body.tab-compare .lens-fld, body.tab-products .lens-fld, body.tab-table .lens-fld { display: none; }
 
 #mapwrap.off { visibility: hidden; }
@@ -57,7 +59,13 @@ body.tab-race .view, body.tab-compare .view { padding-top: 84px; }
 
 // Compare: the bubbles
 .cmp-wrap { flex: 1; min-height: 300px; position: relative; }
-#cmp-svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: @font-family;
+// the key to the bubbles' colour: the map's tariff ramp, or a dot per region / development level
+.cmp-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin-top: 4px; font-size: 11.5px; color: @ungrey-text;
+  span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .cmp-sw { width: 10px; height: 10px; border-radius: 50%; }
+  .cmp-ramp { display: inline-block; width: 64px; height: 8px; } }
+.cmp-svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: @font-family;
+  .cmp-ring { fill: none; stroke: @unblue-dark; stroke-width: 2.4; pointer-events: none; }
   .cmp-grid line { stroke: @rule-soft; }
   .cmp-grid text { font-size: 11px; fill: @ungrey-text; }
   .cmp-grid .ax-t { font-size: 11.5px; fill: @ungrey-text; }
@@ -86,6 +94,44 @@ body.tab-race .view, body.tab-compare .view { padding-top: 84px; }
   em { font-style: normal; font-weight: 700; color: @ungrey-dark; margin-top: 2px; }
 }
 
+// ── Beside the 3D walls (src/views/cmpSide.js): the Compare bubbles in a bar on the left, folding to a narrow tab ──
+// The map and the stage bar make room for it (--cmp-pad = what it takes now).
+:root { --cmp-w: clamp(300px, 23vw, 420px); --cmp-tab: 32px; }
+#cmp-side { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--cmp-pad); z-index: 24;
+  flex-direction: column; background: #fff; border-right: 1px solid @ungrey-border; }
+body.cmp-side {
+  --cmp-pad: var(--cmp-w);
+  &.cmp-folded { --cmp-pad: var(--cmp-tab); }
+  #cmp-side { display: flex; }
+  #mapwrap { left: var(--cmp-pad); }
+  .stage-top { left: calc(var(--cmp-pad) + 12px); }
+  &:not(.cmp-folded) #view-hint { display: none; }          // no room for it beside the legend
+}
+body.cmp-folded #cmp-side-body, body:not(.cmp-folded) #cmp-open { display: none; }
+// folded: the whole strip opens it again; its name reads upwards
+#cmp-open { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 12px 0; border: 0;
+  background: none; cursor: pointer; font: 700 15px/1 @font-family; color: @unblue-dark;
+  .cs-tab { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 12.5px; }
+  &:hover { background: @unblue-bg; }
+  &:focus-visible { outline: 2px solid @unblue; outline-offset: -2px; } }
+#cmp-side-body { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px 12px 6px;
+  .cs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    h2 { margin: 0; font: 800 16px/1.25 @font-family; letter-spacing: -0.01em; color: #000; } }
+  .cs-seg { flex-wrap: wrap; margin-left: 0; gap: 0;
+    .tb-cap { width: 46px; flex-shrink: 0; }
+    .btn-toggle { font-size: 12.5px; padding: 4px 7px 6px; background-position: 7px 100%; &.active { background-size: calc(100% - 14px) 2px; } } }
+  .cmp-colors { min-height: 18px; }
+  .cmp-wrap { min-height: 160px; margin-top: 6px; }
+  .cmp-svg { .cmp-q-l { font-size: 12px; } .cmp-med-l, .cmp-q-l, .cmp-labels text { stroke: #fff; } .cmp-labels text { font-size: 11.5px; } }
+  .sc-tip { max-width: 230px; }
+  .v-note { margin-top: 4px; font-size: 11px; }
+}
+@media (max-height: 760px) { #cmp-side-body .v-note { display: none; } }
+// with the bar open the map is narrow: where there is height, the wall ruler goes back above a narrower legend
+@media (min-height: 760px) {
+  body.cmp-side:not(.cmp-folded) .map-bl { flex-direction: column; justify-content: flex-start; align-items: flex-start; .legend { max-width: 270px; } }
+}
+
 @media (max-width: (@bp-md - 1px)) {
   // the views on a white band (they scroll sideways), the lens or the view's options in one row under it
   .stage-top {
@@ -101,8 +147,11 @@ body.tab-race .view, body.tab-compare .view { padding-top: 84px; }
       .tb-seg { width: auto; } }
     .btn-toggle { font-size: 14px; padding: 9px 10px 10px; background-position: 10px 100%; &.active { background-size: calc(100% - 20px) 2px; } }
     .sub-fld .btn-toggle { font-size: 13px; padding: 7px 9px 8px; background-position: 9px 100%; &.active { background-size: calc(100% - 18px) 2px; } }
+    // Compare: colour and size on a row each, with their names (two sets of choices need to say which is which)
+    #compare-opts { flex-wrap: wrap; .tb-seg { width: 100%; } .tb-cap { display: inline; flex-shrink: 0; width: 84px; padding-left: 4px; } }
   }
   .view { padding: 90px 12px 12px; }
-  body.tab-race .view, body.tab-compare .view { padding-top: 90px; }
+  body.tab-race .view { padding-top: 90px; }
+  body.tab-compare .view { padding-top: 124px; }
   .v-head h2 { font-size: 19px; }
 }

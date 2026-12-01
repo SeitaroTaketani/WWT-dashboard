@@ -61,7 +61,7 @@ npm run data:treatment   # python scripts/process_treatment.py -> public/data/tr
 | `src/map3d.js` | Three.js scene: ground texture, tariff walls (shader), arcs, nodes, labels, picking |
 | `src/main.js` | UI wiring: lenses and views, legend (on the map), KPI strip, tooltip, animation, phone tab bar |
 | `src/panel.js` | Profile (right): the world / region in scope, or the selected economy |
-| `src/views/` | Over time (`race.js`), Compare (`compare.js`) |
+| `src/views/` | Over time (`race.js`), Compare (`compare.js`; also drawn beside the 3D walls by `cmpSide.js`) |
 | `src/search.js` | "Find an economy" |
 | `src/timeline.js` | Time line (bottom): trade in scope per year from `data/trend.json`; click or drag to choose the year |
 | `src/story.js` | The story (first screen): chapters, their figures and map scenes (`Map3D.frameLonLat`, `setEmphasis`, `setNodesVisible`) |
@@ -71,7 +71,7 @@ npm run data:treatment   # python scripts/process_treatment.py -> public/data/tr
 | `public/og-image.png`, `qa/og-image.mjs` | Link-preview image (the story cover at 1200×630) and the script that makes it |
 | `treatment.html`, `src/treatment/` | Second page, "Where wastewater is treated": `main.js` (data, address, profile, tooltip), `scene.js` (Three.js: population columns, plants, city labels, camera), `strip.js` (every economy on one line); styles in `src/styles/treatment.less` |
 | `scripts/process_treatment.py` | Its data: plants and cities placed on the UN map, people served by economy / region / world, the population grids (`public/data/treatment/`) |
-| `scripts/extract_hydrowaste.py`, `extract_ucdb.py`, `extract_ghspop.py`, `extract_citycells.py` | Reduce HydroWASTE, the GHS Urban Centre Database and GHS-POP (per economy; 1 km around cities) to `data/raw/` (see its README) |
+| `scripts/extract_hydrowaste.py`, `extract_ucdb.py`, `extract_ghspop.py`, `extract_citycells.py` | Reduce HydroWASTE, the GHS Urban Centre Database and GHS-POP (per economy; 1 km around cities; with the people of each cell with no plant on record within 10 km) to `data/raw/` (see its README) |
 | `qa/` | Playwright checks against a running preview server (see below) |
 | `docs/` | [`METHODOLOGY.md`](docs/METHODOLOGY.md), screenshots, and `archive/` (the original plan, build log and hand-off report) |
 
@@ -134,6 +134,12 @@ screen), kept clear of the legend where the window allows; the walls rise when s
 stand, and a selected economy draws no arcs over them. A view the reader has panned or zoomed survives the switch; Reset frames
 the scope again.
 
+**Beside the 3D walls** (not on a phone) the Compare bubbles sit in a bar on the left (`src/views/cmpSide.js`), linked both
+ways: pointing at a bubble lights its walls, pointing at an economy rings its bubble, a click selects it. The bar folds to a
+tab and the map takes the width; it starts folded in a window under 1180 × 700 px and remembers the viewer's choice.
+**Bubble colour** (here and in Compare; `cb` in the link): the map's tariff colours, region, or development level
+(developed, developing, least developed; `CONFIG.groups`). Economies whose region the data do not record are grey.
+
 Views: **Over time** (`src/views/race.js`: a bar race of suppliers or buyers, of the highest-need or all economies, run by the time line;
 trade values only), **Compare** (`compare.js`: need × tariff bubbles, size = duties or imports, the high need · high tariff corner). Tariffs are MFN only: applied (AHS) rates stay in `public/data/tariffs.json`
 but are not shown until they are validated. The map is coloured from the `economies-color`
@@ -147,8 +153,12 @@ UI chrome is navy and greys only, flat (2px corners, hairlines, no boxes or shad
 people per km²; an economy in a Lambert azimuthal equal-area projection centred on its people, the world and regions in Equal Earth),
 the wastewater treatment plants on record (HydroWASTE: dots, size = people served, colour = level of treatment, yellow → red-orange)
 and the largest cities (GHS-UCDB; an ochre ring = no plant on record within reach). A click on a city (or zooming in near one) shows
-it in 1 km cells (`public/data/treatment/city/`, loaded on demand) over the economy's coarser cells, which fade. The profile (left)
-gives the share of people served by a recorded plant, the levels of treatment as bars whose ticks filter the dots, then by region /
+it in 1 km cells (`public/data/treatment/city/`, loaded on demand) over the economy's coarser cells, which fade. The legend's
+switch (or the profile's distance row; `&m=reach`) colours the columns instead by the share of their people with no plant on record
+within 10 km (grey → the Monitor's purple of need; height stays the density), computed on the 1 km GHS-POP cells by the extract
+scripts. The profile (left)
+gives the share of people served by a recorded plant, the levels of treatment as bars whose ticks filter the dots, the share of
+people with no plant on record within 10 km (near is not connected; missing records make it larger), then by region /
 the economies with most people not served / the largest cities, and for an economy its safe-water share and MFN tariff with a link
 to the Monitor. The strip (bottom) puts every economy on one line by that share, red where the MFN tariff is above the median
 economy (the Monitor's red), grey where it is not (no blue: on this page blue is people), and opens an economy on a click. The map

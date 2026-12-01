@@ -26,6 +26,13 @@ export const DENSITY = {
     colors: ['#d6e7f4', '#a8cdea', '#6eaedd', '#2f8acb', '#0d5ea3', '#003a75'],
 };
 const densityColor = d3.scaleThreshold().domain(DENSITY.domain).range(DENSITY.colors);
+// The other colouring of the columns: the share of a cell's people with no plant on record within 10 km (grey where a plant
+// is near everyone, then the Monitor's purple of need; one hue, checked light to dark). Height stays the density.
+export const REACH = {
+    domain: [0.05, 0.35, 0.65, 0.95],
+    colors: ['#b2abb4', '#a78eaf', '#9a72a6', '#8a579a', '#783f89'],
+};
+const reachColor = d3.scaleThreshold().domain(REACH.domain).range(REACH.colors);
 // Level of treatment: primary · secondary · advanced (yellow to red-orange, light to dark: never the blue of the people;
 // adjacent steps checked for colour-blind separation). Each dot has a thin white rim, so it reads on light and dark columns.
 export const LEVEL_COLORS = ['#f9d65c', '#f39200', '#d9480f'];
@@ -56,18 +63,24 @@ function rewind(f) {
     return f;
 }
 
-// Population grid file (scripts/process_treatment.py write_grid)
+// Population grid file (scripts/process_treatment.py write_grid). far: per cell, the share of its people with no plant on
+// record within 10 km (0–255), or null
 export function decodeGrid(buf) {
     const dv = new DataView(buf);
     const n = dv.getUint32(24, true), flags = dv.getUint32(28, true);
     const head = { lon0: dv.getFloat64(0, true), lat0: dv.getFloat64(8, true), step: dv.getFloat64(16, true), n };
     if (flags & 2) {          // a city's window (data/treatment/city/): people first, then byte-sized columns and rows
-        return { ...head, pop: new Float32Array(buf, 32, n), col: new Uint8Array(buf, 32 + 4 * n, n), row: new Uint8Array(buf, 32 + 5 * n, n), eco: null };
+        return {
+            ...head, pop: new Float32Array(buf, 32, n), col: new Uint8Array(buf, 32 + 4 * n, n), row: new Uint8Array(buf, 32 + 5 * n, n), eco: null,
+            far: flags & 4 ? new Uint8Array(buf, 32 + 6 * n, n) : null,
+        };
     }
+    const end = 32 + (flags & 1 ? 10 : 8) * n;
     return {
         ...head,
         col: new Uint16Array(buf, 32, n), row: new Uint16Array(buf, 32 + 2 * n, n), pop: new Float32Array(buf, 32 + 4 * n, n),
         eco: flags & 1 ? new Uint16Array(buf, 32 + 8 * n, n) : null,      // economy index (plants.json isos), 65535 = none
+        far: flags & 4 ? new Uint8Array(buf, end, n) : null,
     };
 }
 
@@ -76,14 +89,19 @@ export function coarsen(g) {
     const m = new Map();
     for (let i = 0; i < g.n; i++) {
         const k = (g.row[i] >> 1) * 65536 + (g.col[i] >> 1);
-        const c = m.get(k);
-        if (!c) m.set(k, { p: g.pop[i], top: g.pop[i], e: g.eco ? g.eco[i] : 65535 });
-        else { c.p += g.pop[i]; if (g.pop[i] > c.top) { c.top = g.pop[i]; c.e = g.eco ? g.eco[i] : 65535; } }
+        const c = m.get(k), f = g.far ? g.pop[i] * g.far[i] : 0;
+        if (!c) m.set(k, { p: g.pop[i], f, top: g.pop[i], e: g.eco ? g.eco[i] : 65535 });
+        else { c.p += g.pop[i]; c.f += f; if (g.pop[i] > c.top) { c.top = g.pop[i]; c.e = g.eco ? g.eco[i] : 65535; } }
     }
     const n = m.size, col = new Uint16Array(n), row = new Uint16Array(n), pop = new Float32Array(n), eco = new Uint16Array(n);
+    const far = g.far ? new Uint8Array(n) : null;
     let i = 0;
-    for (const [k, c] of m) { row[i] = Math.floor(k / 65536); col[i] = k % 65536; pop[i] = c.p; eco[i] = c.e; i++; }
-    return { lon0: g.lon0, lat0: g.lat0, step: g.step * 2, n, col, row, pop, eco };
+    for (const [k, c] of m) {
+        row[i] = Math.floor(k / 65536); col[i] = k % 65536; pop[i] = c.p; eco[i] = c.e;
+        if (far) far[i] = Math.round(c.f / c.p);
+        i++;
+    }
+    return { lon0: g.lon0, lat0: g.lat0, step: g.step * 2, n, col, row, pop, eco, far };
 }
 
 // Cell centres in the map frame, their area (km²) and density
@@ -139,6 +157,7 @@ export class TreatmentMap {
         this.handlers = handlers;
         this.levels = [true, true, true];
         this.mode = '3d';
+        this.colorBy = 'density';     // the columns' colour: 'density' (people per km²) or 'reach' (REACH)
         // screen area covered by the panel (left), the tools (right) and the strip (bottom); `legend` {w, h}: the legend's
         // corner (bottom right), which the place in view goes above or to the left of
         this.inset = { left: 0, bottom: 0, right: 0, top: 0, legend: null };
@@ -345,7 +364,7 @@ export class TreatmentMap {
         this.ground.position.set((x0 + x1) / 2, 0, (y0 + y1) / 2);
     }
 
-    // ── People: one column per cell, as high as the density (square root), coloured by it ──
+    // ── People: one column per cell, as high as the density (square root), coloured by it (or by REACH) ──
     _buildColumns() {
         if (this.columns) { this.scene.remove(this.columns); this.columns.geometry.dispose(); this.columns.material.dispose(); }
         this.columns = null;
@@ -384,7 +403,7 @@ export class TreatmentMap {
             const h = Math.max(this.span * 0.0006, hMax * Math.sqrt(Math.min(c.dens[i], cap) / cap));
             this.cellHeights[j] = h;
             this.cellDims.set([pts[2 * i], pts[2 * i + 1], w, d], j * 4);
-            mesh.setColorAt(j, col.set(densityColor(c.dens[i])));
+            mesh.setColorAt(j, col.set(this._cellColor(g, c, i)));
         });
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor.needsUpdate = true;
@@ -394,6 +413,27 @@ export class TreatmentMap {
         this.densCap = cap;
         this.scene.add(mesh);
         this._applyMode(false);
+    }
+
+    // A cell's colour: its density, or the share of its people with no plant on record within 10 km
+    _cellColor(g, c, i) {
+        return this.colorBy === 'reach' && g.far ? reachColor(g.far[i] / 255) : densityColor(c.dens[i]);
+    }
+
+    setColorBy(k) {
+        if (k === this.colorBy) return;
+        this.colorBy = k;
+        const col = new THREE.Color();
+        if (this.columns) {
+            this.cellIndex.forEach((i, j) => this.columns.setColorAt(j, col.set(this._cellColor(this.view.grid, this.cells, i))));
+            this.columns.instanceColor.needsUpdate = true;
+        }
+        const D = this.detail;
+        if (D) {
+            for (let i = 0; i < D.grid.n; i++) D.mesh.setColorAt(i, col.set(this._cellColor(D.grid, D.cells, i)));
+            D.mesh.instanceColor.needsUpdate = true;
+        }
+        this.invalidate();
     }
 
     // Instance matrices of a set of columns: [x, z, w, d] per cell, its height; `hide` (a mask) puts a column away
@@ -669,7 +709,7 @@ export class TreatmentMap {
         for (let i = 0; i < n; i++) heights[i] = Math.max(span * 0.0006, span * 0.14 * Math.sqrt(Math.min(c.dens[i], cap) / cap));
         const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), columnMaterial(), n);
         const col = new THREE.Color();
-        for (let i = 0; i < n; i++) mesh.setColorAt(i, col.set(densityColor(c.dens[i])));
+        for (let i = 0; i < n; i++) mesh.setColorAt(i, col.set(this._cellColor(grid, c, i)));
         mesh.instanceColor.needsUpdate = true;
         mesh.visible = false;
         // the economy's cells whose centre lies in the window
@@ -834,11 +874,11 @@ export class TreatmentMap {
 
     _cellInfo(j) {
         const i = this.cellIndex[j], g = this.view.grid;
-        return { pop: g.pop[i], dens: this.cells.dens[i], km: g.step * 111.32 };
+        return { pop: g.pop[i], dens: this.cells.dens[i], km: g.step * 111.32, far: g.far ? g.far[i] / 255 : null };
     }
 
     _detailInfo(i) {
         const D = this.detail;
-        return { pop: D.grid.pop[i], dens: D.cells.dens[i], km: D.grid.step * 111.32 };
+        return { pop: D.grid.pop[i], dens: D.cells.dens[i], km: D.grid.step * 111.32, far: D.grid.far ? D.grid.far[i] / 255 : null };
     }
 }

@@ -63,7 +63,8 @@ export const Story = {
     isOpen() { return document.body.classList.contains('story'); },
 
     // Opens on chapter `at` (0 = the cover; a #story=N link). `saved` is the explorer state to give back on the way out.
-    open(at = 0) {
+    async open(at = 0) {
+        await Data.loadYear(CONFIG.defaultYear);     // the story is about the latest year, whatever the explorer showed
         this._saved = this.isOpen() ? this._saved : {
             year: STATE.year, product: STATE.product, region: STATE.region, lens: STATE.lens, tab: STATE.tab, want3d: STATE.want3d,
             focusedIso: STATE.focusedIso, exp: STATE.selectedExporters, imp: STATE.selectedImporters,
@@ -109,6 +110,17 @@ export const Story = {
     },
 
     // ── The figures ────────────────────────────────────────────────────
+    // The words are written for one reference view (all 16 goods, latest year, world). STATE holds something else after
+    // the explorer (another year or goods) or in the spare-parts chapter, so the view is set again before any figure is
+    // computed. Synchronous (nothing can change it in between); open() has loaded the year's flows.
+    _reference() {
+        Object.assign(STATE, { year: CONFIG.defaultYear, product: 'all' });
+        Data.computeTariffView();
+        Data.buildFlows();
+        Map3D.setTariffScale();
+        Map3D.setWallValues(Object.fromEntries(Object.entries(STATE.tariffView).map(([iso, t]) => [iso, t.value])), false);
+    },
+
     _facts() {
         const water = STATE.water;
         const q3 = Data.highNeedThreshold();
@@ -218,6 +230,7 @@ export const Story = {
 
     // ── Chapters ───────────────────────────────────────────────────────
     _build() {
+        this._reference();
         const f = this.f = this._facts();
         const times = (v) => (v >= 1.9 && v < 2.1 ? 'twice' : `${v.toFixed(1)} times`);
         // A cover figure opens the chapter that backs it (its number is filled in below, once the chapters are known)

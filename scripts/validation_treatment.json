@@ -30,7 +30,9 @@
    37,
    23,
    40
-  ]
+  ],
+  "far": 62.9,
+  "farPop": 5128717139
  },
  "regions": {
   "Africa": {
@@ -73,6 +75,8 @@
    0,
    100
   ],
+  "far": 90.8,
+  "farPop": 1077983313,
   "economies": 43,
   "with_a_plant": 31
  },
@@ -88,6 +92,27 @@
   "NGA": 1.2,
   "CHN": 33.8
  },
+ "far": {
+  "km": 10,
+  "world": 62.9,
+  "regions": {
+   "Africa": 82.2,
+   "Americas": 38.5,
+   "Asia": 68.9,
+   "Europe": 19.6,
+   "Oceania": 49.0
+  },
+  "spot": {
+   "DZA": 56.9,
+   "ETH": 95.0,
+   "DEU": 4.6,
+   "USA": 21.7,
+   "IND": 81.6,
+   "BRA": 36.4,
+   "NGA": 99.0,
+   "CHN": 48.5
+  }
+ },
  "cities": 11422,
  "cities_in_no_economy": 49,
  "cities_1m_without_a_plant_in_reach": 125,
@@ -97,10 +122,10 @@
   "cells": 3141892
  },
  "bytes": {
-  "summary.json": 50630,
+  "summary.json": 57240,
   "plants.json": 1537829,
   "cities.json": 566100,
-  "grid/*.bin": 16497638,
-  "city/*.bin": 18896120
+  "grid/*.bin": 18518207,
+  "city/*.bin": 22038012
  }
 }

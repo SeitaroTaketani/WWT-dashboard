@@ -270,8 +270,9 @@ export const Map3D = {
 
     // Fit a real [west, south, east, north] box into the part of the map not covered by what lies on it (pad, px),
     // with room above it for the walls; seen from the current elevation with north up. `align` says how the spare room
-    // is split: [share left of the box, share above it] (0.5 = centred).
-    frameBox([w, s, e, n], { top = 0, right = 0, bottom = 0, left = 0 } = {}, animate = true, [ax, ay] = [0.5, 0.5]) {
+    // is split: [share left of the box, share above it] (0.5 = centred). `clear`: px of spare height to leave below the
+    // box first (for what lies there), where there is height to spare.
+    frameBox([w, s, e, n], { top = 0, right = 0, bottom = 0, left = 0 } = {}, animate = true, [ax, ay] = [0.5, 0.5], clear = 0) {
         const edge = d3.range(13).flatMap((i) => {
             const lon = w + (e - w) * i / 12, lat = s + (n - s) * i / 12;
             return [[lon, s], [lon, n], [w, lat], [e, lat]];
@@ -286,7 +287,8 @@ export const Map3D = {
             (height - top - bottom) * upp / ((z1 - z0) * sin + head)), this.controls.minZoom, this.controls.maxZoom);
         const u = upp / zoom;                                                // scene units per px
         const boxLeft = left + (width - left - right - (x1 - x0) / u) * ax;  // where the box's edges land on screen (px)
-        const boxTop = top + (height - top - bottom - ((z1 - z0) * sin + head) / u) * ay;
+        const spare = height - top - bottom - ((z1 - z0) * sin + head) / u;
+        const boxTop = top + Math.max(0, spare - clear) * ay;
         const target = new THREE.Vector3(x0 - (boxLeft - width / 2) * u, 0, z0 - ((boxTop - height / 2) * u + head) / sin);
         const polar = (90 - elev) * deg;
         this._flyTo(target, target.clone().add(new THREE.Vector3(0, 1500 * Math.cos(polar), 1500 * Math.sin(polar))), zoom, animate);

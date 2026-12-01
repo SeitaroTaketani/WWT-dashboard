@@ -19,6 +19,7 @@ import { Story } from './story.js';
 import { initSearch } from './search.js';
 import { Race } from './views/race.js';
 import { Compare } from './views/compare.js';
+import { CmpSide } from './views/cmpSide.js';
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = { race: Race, compare: Compare };
@@ -66,6 +67,7 @@ const App = {
         const select = (iso) => this.focusCountry(iso);
         Race.init({ onSelect: select });
         Compare.init({ onSelect: select });
+        CmpSide.init({ onSelect: select, onHover: (iso) => Map3D.setHover(iso), onFold: () => { this._syncSide(); CmpSide.render(false); } });
         initSearch('search-input', 'search-list', (iso) => this.focusCountry(iso));
         initSearch('m-search-input', 'm-search-list', (iso) => { this._pane('stage'); this.focusCountry(iso); });
 
@@ -76,7 +78,7 @@ const App = {
         if (STATE.view === '3d' || STATE.region !== 'Global') this._flyToRegion(STATE.region, false);
         if (link.focus && STATE.countries[link.focus]) this.focusCountry(link.focus);
         // First visit: the story. A link with a view in its hash goes straight to the explorer.
-        if (firstVisit) Story.open(storyAt ? +storyAt[1] : 0);
+        if (firstVisit) await Story.open(storyAt ? +storyAt[1] : 0);
         $('release').textContent = `Version ${CONFIG.release}`;
         $('loader').classList.add('hidden');
         window.__wwtReady = true;
@@ -126,6 +128,7 @@ const App = {
         on('.race-btn', 'race', STATE.raceWho);
         on('.raceof-btn', 'raceof', STATE.raceOf);
         on('.bubble-btn', 'bubble', STATE.bubble);
+        on('.color-btn', 'color', STATE.colorBy);
         const b = document.body.classList;
         for (const t of ['map', ...Object.keys(VIEWS)]) b.toggle(`tab-${t}`, STATE.tab === t);
         for (const l of LENSES) b.toggle(`lens-${l}`, STATE.lens === l);
@@ -133,6 +136,24 @@ const App = {
         b.toggle('has-focus', !!STATE.focusedIso);
         on('.dim-btn', 'dim', STATE.view);
         $('mobile-filter-badge').textContent = (STATE.region !== 'Global') + (STATE.product !== 'all') || '';
+        this._syncSide();
+    },
+
+    // The bubbles beside the 3D walls (not on a phone: no room for both; the Compare view is one tap away). When the bar
+    // comes, goes or folds, the map's width changes: frame the walls again, unless the reader has chosen their view.
+    _syncSide() {
+        const shown = STATE.lens === 'tariffs' && STATE.tab === 'map' && STATE.view === '3d' && !this._phone();
+        const b = document.body.classList;
+        b.toggle('cmp-side', shown);
+        b.toggle('cmp-folded', shown && CmpSide.folded);
+        $('cmp-open').setAttribute('aria-expanded', String(!CmpSide.folded));
+        const layout = shown ? (CmpSide.folded ? 'folded' : 'open') : '';
+        if (layout === (this._sideLayout ?? '')) return;
+        this._sideLayout = layout;
+        requestAnimationFrame(() => {
+            Map3D.resize();
+            if (Map3D.mode === '3d' && !Map3D.moved && !STATE.focusedIso && !Story.isOpen()) this._flyToRegion(STATE.region, false);
+        });
     },
 
     _bindControls() {
@@ -154,6 +175,7 @@ const App = {
         bind('.race-btn', (b) => { STATE.raceWho = b.dataset.race; this.update({ walls: false, flows: false }); });
         bind('.raceof-btn', (b) => { STATE.raceOf = b.dataset.raceof; this.update({ walls: false, flows: false }); });
         bind('.bubble-btn', (b) => { STATE.bubble = b.dataset.bubble; this.update({ walls: false, flows: false }); });
+        bind('.color-btn', (b) => { STATE.colorBy = b.dataset.color; this.update({ walls: false, flows: false }); });
 
         // Map tools
         const zoomBy = (k) => {
@@ -174,6 +196,7 @@ const App = {
         window.addEventListener('resize', () => {
             cancelAnimationFrame(this._reframe);
             this._reframe = requestAnimationFrame(() => {
+                if (!Story.isOpen()) this._syncSide();       // crossing the phone width adds or removes the side bar
                 if (Map3D.mode !== '3d' || Map3D.moved || STATE.focusedIso || Story.isOpen()) return;
                 Map3D.resize();
                 this._flyToRegion(STATE.region, false);
@@ -343,13 +366,14 @@ const App = {
 
     // 3D: the scope's stretch of the map (VIEW3D.frames) between the stage bar, the map tools and the bottom edge
     _frame3d(region, animate) {
+        Map3D.resize();                  // the side bar may just have changed the map's width
         const map = $('map-container').getBoundingClientRect();
-        const key = region === 'Global' && map.width < map.height ? 'narrow' : region;
+        const key = region === 'Global' && map.width < map.height * 0.8 ? 'narrow' : region;
         const bar = document.querySelector('.stage-top').getBoundingClientRect().bottom - map.top;
         const phone = this._phone();
-        // on a desktop the spare room goes below and to the left, where the legend and the wall ruler lie
-        Map3D.frameBox(VIEW3D.frames[key] || VIEW3D.frames.Global,
-            { top: Math.max(0, bar - 24), right: 40, bottom: phone ? 40 : 24 }, animate, phone ? [0.5, 0.5] : [0.8, 0.1]);
+        // on a desktop the box sits to the right and, where there is height to spare, clear of the legend below it
+        Map3D.frameBox(VIEW3D.frames[key] || VIEW3D.frames.Global, { top: Math.max(0, bar - 24), right: 40, bottom: phone ? 40 : 24 },
+            animate, phone ? [0.5, 0.5] : [0.8, 0.5], phone ? 0 : document.querySelector('.map-bl').offsetHeight);
     },
 
     _scopeLabel() {
@@ -440,6 +464,7 @@ const App = {
             if (STATE.tab === tab) v.render();
         }
         $('mapwrap').classList.toggle('off', STATE.tab !== 'map');
+        CmpSide.render();
     },
 
     // From the story into the explorer: the state the reader had (or the reference view), the map framed as usual
@@ -566,6 +591,7 @@ const App = {
     showTooltip(hit, e) {
         const tip = $('tooltip');
         if (hit?.type !== 'arc') this._scheduleHoverArcs(hit?.type === 'country' ? hit.iso : null);
+        CmpSide.highlight(hit?.type === 'country' ? hit.iso : null);      // the economy's bubble beside the walls
         if (!hit || !e) { tip.style.display = 'none'; return; }
         let html = '';
         const prod = Data.productLabel();

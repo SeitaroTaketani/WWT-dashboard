@@ -2,7 +2,8 @@
 // world, a region or one economy. Data: public/data/treatment/ (scripts/process_treatment.py) and, for the context
 // figures, the Trade & Tariff Monitor's countries.json, water.json and tariffs.json.
 //
-// Address: #r=Africa (a region) · #c=DZA (an economy) · &v=flat (the flat map); no hash = the world.
+// Address: #r=Africa (a region) · #c=DZA (an economy) · &v=flat (the flat map) · &m=reach (columns coloured by the share of
+// people with no plant on record within 10 km); no hash = the world.
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
@@ -10,7 +11,7 @@ import '../styles/treatment.less';
 import * as d3 from 'd3';
 import { STATE, TARIFF_SCALE, fmtPct } from '../config.js';
 import { initSearch } from '../search.js';
-import { TreatmentMap, decodeGrid, coarsen, DENSITY, LEVEL_COLORS, plantOuter } from './scene.js';
+import { TreatmentMap, decodeGrid, coarsen, DENSITY, REACH, LEVEL_COLORS, plantOuter } from './scene.js';
 import { Strip } from './strip.js';
 
 const REGIONS = ['Africa', 'Americas', 'Asia', 'Europe', 'Oceania'];
@@ -31,7 +32,7 @@ const count = d3.format(',');
 
 const D = {};                 // loaded data
 const grids = new Map();      // iso -> decoded grid (or null)
-const S = { kind: 'world', region: null, iso: null, levels: [true, true, true], mode: '3d' };
+const S = { kind: 'world', region: null, iso: null, levels: [true, true, true], mode: '3d', colour: 'density' };
 let map, strip;
 
 async function load() {
@@ -75,6 +76,7 @@ function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
     const c = h.get('c'), r = h.get('r');
     S.mode = h.get('v') === 'flat' ? 'flat' : '3d';
+    S.colour = h.get('m') === 'reach' ? 'reach' : 'density';
     if (c && ecoOf(c)) Object.assign(S, { kind: 'economy', iso: c, region: ecoOf(c).region });
     else if (REGIONS.includes(r)) Object.assign(S, { kind: 'region', region: r, iso: null });
     else Object.assign(S, { kind: 'world', region: null, iso: null });
@@ -83,10 +85,26 @@ function go({ c = null, r = null } = {}) {
     const p = new URLSearchParams();
     if (c) p.set('c', c); else if (r) p.set('r', r);
     if (S.mode === 'flat') p.set('v', 'flat');
+    if (S.colour === 'reach') p.set('m', 'reach');
     const h = p.toString();
     if (h === location.hash.slice(1)) return;
     if (h) location.hash = h; else history.pushState(null, '', location.pathname + location.search);
     if (!h) route();
+}
+// the map's settings (flat, colour) written to the address without reloading the place
+function writeView() {
+    const p = new URLSearchParams(location.hash.slice(1));
+    if (S.mode === 'flat') p.set('v', 'flat'); else p.delete('v');
+    if (S.colour === 'reach') p.set('m', 'reach'); else p.delete('m');
+    history.replaceState(null, '', p.toString() ? `#${p}` : location.pathname + location.search);
+}
+function setColour(k) {
+    if (k === S.colour) return;
+    S.colour = k;
+    map.setColorBy(k);
+    renderLegend();
+    renderPanel();
+    writeView();
 }
 
 async function gridOf(iso) {
@@ -149,6 +167,7 @@ async function route(animate = true) {
         view = { kind: 'world', grid: D.worldCoarse };
     }
     map.mode = S.mode;
+    map.colorBy = S.colour;
     map.show(view, { animate: animate && prev.kind !== 'economy' && S.kind !== 'economy' });
     syncTools();
     renderPanel();
@@ -177,6 +196,19 @@ function levelRows(s) {
         </label>`).join('');
 }
 
+// People with no plant on record within 10 km; the row colours the map by it (and back)
+function reachSec(s) {
+    if (s.far == null) return '';
+    const on = S.colour === 'reach', km = D.summary.reachKm;
+    return `<div class="tp-sec"><div class="tp-sec-h">Distance to a plant on record <small>share of all people</small></div>
+        <button class="tp-row tp-link tp-reach${on ? ' on' : ''}" type="button" data-colour="${on ? 'density' : 'reach'}" aria-pressed="${on}">
+            <span class="tp-row-name">No plant within ${km} km</span>
+            <span class="tp-bar"><i style="width:${Math.min(100, s.far)}%"></i></span>
+            <span class="tp-row-val">${share(s.far)}</span>
+            <span class="tp-row-sub">about ${people(s.farPop)} people · ${on ? 'shown on the map' : 'show them on the map'}</span></button>
+        <p class="tp-note">A plant nearby is not a connection to it, and plants missing from the records make this share larger than it is.</p></div>`;
+}
+
 function headline(s, where) {
     const n = d3.sum(s.plants);
     if (!n) {
@@ -197,6 +229,7 @@ function renderPanel() {
         const s = sum.world;
         html = `<h2 class="tp-place">World</h2>${headline(s, 'the world')}
             <div class="tp-sec"><div class="tp-sec-h">By level of treatment <small>share of all people · tick to show the plants</small></div>${levelRows(s)}</div>
+            ${reachSec(s)}
             <div class="tp-sec"><div class="tp-sec-h">By region <small>share of people served</small></div>
             ${REGIONS.map(r => {
                 const x = sum.regions[r];
@@ -214,6 +247,7 @@ function renderPanel() {
             .map(([iso, e]) => ({ iso, e, gap: e.pop - e.served })).sort((a, b) => b.gap - a.gap).slice(0, 8);
         html = `<h2 class="tp-place">${S.region}</h2>${headline(s, S.region)}
             <div class="tp-sec"><div class="tp-sec-h">By level of treatment <small>share of all people · tick to show the plants</small></div>${levelRows(s)}</div>
+            ${reachSec(s)}
             <div class="tp-sec"><div class="tp-sec-h">Most people not served <small>by a recorded plant</small></div>
             ${gaps.map(({ iso, e, gap }) => `<button class="tp-row tp-link" data-go-eco="${iso}">
                 <span class="tp-row-name">${esc(nameOf(iso))}</span>
@@ -232,6 +266,7 @@ function renderPanel() {
         const q = s.q, estimated = q[2] >= 50;
         html = `<h2 class="tp-place">${esc(name)}</h2>${headline(s, name)}
             ${d3.sum(s.plants) ? `<div class="tp-sec"><div class="tp-sec-h">By level of treatment <small>share of all people · tick to show the plants</small></div>${levelRows(s)}</div>` : ''}
+            ${reachSec(s)}
             ${top.length ? `<div class="tp-sec"><div class="tp-sec-h">Largest cities <small>plants on record within reach</small></div>
             ${top.map(i => `<button class="tp-row tp-link tp-cityrow" data-city="${i}">
                 <span class="tp-row-name">${esc(C.name[i])}</span>
@@ -247,14 +282,22 @@ function renderPanel() {
     $('tp-panel').innerHTML = `<nav class="tp-crumbs" aria-label="Where">${crumbs.join('<i>›</i>')}</nav>${html}`;
 }
 
-// The legend keeps the same size in every view (the map is framed around it: setInset)
+// The legend keeps the same size in every view (the map is framed around it: setInset): both colourings of the columns
+// are laid in the same place, the one not in use hidden
 function renderLegend() {
-    const sizes = [1e4, 1e5, 1e6];
-    const ticks = ['10', '50', '250', '1,000', '5,000'];
+    const sizes = [1e4, 1e5, 1e6], km = D.summary.reachKm, flat = S.mode === 'flat';
+    const ramp = (colors, ticks) => `<div class="tp-ramp" style="--n:${colors.length}">${colors.map(c => `<i style="background:${c}"></i>`).join('')}</div>
+        <div class="tp-ticks">${ticks.map((t, i) => `<span style="left:${((i + 1) / colors.length) * 100}%">${t}</span>`).join('')}</div>`;
+    const seg = [['density', 'People per km²'], ['reach', `Plant within ${km} km`]]
+        .map(([k, label]) => `<button type="button" data-colour="${k}" class="${S.colour === k ? 'on' : ''}" aria-pressed="${S.colour === k}">${label}</button>`).join('');
     $('tp-legend').innerHTML = `
-        <div class="tp-lg"><div class="tp-lg-h">People per km² <small>${S.mode === 'flat' ? 'colour' : 'height and colour'}</small></div>
-            <div class="tp-ramp">${DENSITY.colors.map(c => `<i style="background:${c}"></i>`).join('')}</div>
-            <div class="tp-ticks">${ticks.map((t, i) => `<span style="left:${((i + 1) / DENSITY.colors.length) * 100}%">${t}</span>`).join('')}</div></div>
+        <div class="tp-lg"><div class="tp-lg-seg" role="group" aria-label="Colour of the columns">${seg}</div>
+            <div class="tp-lg-alt">
+                <div class="${S.colour === 'density' ? '' : 'off'}">${ramp(DENSITY.colors, ['10', '50', '250', '1,000', '5,000'])}
+                    <div class="tp-lg-note">${flat ? 'Colour' : 'Height and colour'}: people per km²</div></div>
+                <div class="${S.colour === 'reach' ? '' : 'off'}">${ramp(REACH.colors, REACH.domain.map(v => `${Math.round(v * 100)}%`))}
+                    <div class="tp-lg-note">Share of people with no plant on record within ${km} km${flat ? '' : '; height: people per km²'}</div></div>
+            </div></div>
         <div class="tp-lg"><div class="tp-lg-h">Treatment plants <small>level of treatment</small></div>
             <div class="tp-lvls">${[2, 1, 0].map(lv => `<span><i style="background:${LEVEL_COLORS[lv]}"></i>${LEVEL_NAMES[lv]}</span>`).join('')}</div>
             <div class="tp-sizes">${sizes.map(p => {
@@ -290,7 +333,11 @@ function describe(hit) {
             <span>${LEVEL_NAMES[P.lvl[i]]} treatment</span>${iso ? `<small>${esc(nameOf(iso))}</small>` : ''}`;
     }
     if (hit.type === 'cell') {
-        return `<b>About ${people(hit.pop)} people</b><span>${d3.format(',.0f')(hit.dens)} per km² · cells of ${hit.km < 2 ? '1' : Math.round(hit.km)} km</span>`;
+        const km = D.summary.reachKm, small = hit.km < 2;
+        const far = hit.far == null ? '' : small ? (hit.far >= 0.5 ? `No plant on record within ${km} km` : `A plant on record within ${km} km`)
+            : `${share(hit.far * 100)} with no plant on record within ${km} km`;
+        return `<b>About ${people(hit.pop)} people</b><span>${d3.format(',.0f')(hit.dens)} per km² · cells of ${small ? '1' : Math.round(hit.km)} km</span>
+            ${far ? `<span>${far}</span>` : ''}`;
     }
     if (hit.type === 'land') {
         const e = ecoOf(hit.iso);
@@ -354,12 +401,13 @@ async function start() {
         tone: D.tariff[iso] == null ? 'na' : D.tariff[iso] > D.median ? 'hi' : 'lo',
     })));
 
-    // panel: crumbs, regions, economies, cities, level filters
+    // panel: crumbs, regions, economies, cities, level filters, the colouring by distance to a plant
     $('tp-panel').addEventListener('click', (e) => {
-        const a = e.target.closest('[data-go], [data-go-region], [data-go-eco], [data-city]');
+        const a = e.target.closest('[data-go], [data-go-region], [data-go-eco], [data-city], [data-colour]');
         if (!a) return;
         e.preventDefault();
-        if (a.dataset.go === 'world') go();
+        if (a.dataset.colour) setColour(a.dataset.colour);
+        else if (a.dataset.go === 'world') go();
         else if (a.dataset.goRegion) go({ r: a.dataset.goRegion });
         else if (a.dataset.goEco) go({ c: a.dataset.goEco });
         else if (a.dataset.city) openCity(+a.dataset.city);
@@ -375,10 +423,12 @@ async function start() {
         map.setMode(S.mode);
         syncTools();
         renderLegend();
-        const p = new URLSearchParams(location.hash.slice(1));
-        if (S.mode === 'flat') p.set('v', 'flat'); else p.delete('v');
-        history.replaceState(null, '', p.toString() ? `#${p}` : location.pathname + location.search);
+        writeView();
     }));
+    $('tp-legend').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-colour]');
+        if (b) setColour(b.dataset.colour);
+    });
     document.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
         if (b.dataset.zoom === 'fit') map.fit(true); else map.zoomBy(b.dataset.zoom === 'in' ? 1.6 : 1 / 1.6);
     }));

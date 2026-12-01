@@ -121,6 +121,28 @@
 
     <main>
         <div class="map-area">
+            <!-- Beside the 3D walls: need against tariff (the Compare bubbles), linked to the map; folds to a tab (src/views/cmpSide.js) -->
+            <aside id="cmp-side" aria-label="Need against tariff, linked to the map">
+                <button id="cmp-open" type="button" aria-expanded="false" aria-controls="cmp-side-body" title="Show need against tariff beside the walls"><span aria-hidden="true">&rsaquo;</span><span class="cs-tab">Need against tariff</span></button>
+                <div id="cmp-side-body">
+                    <div class="cs-head"><h2>Need against tariff</h2>
+                        <button id="cmp-fold" class="btn-line" type="button" aria-expanded="true" aria-controls="cmp-side-body" title="Fold away: the map takes the full width"><span aria-hidden="true">&lsaquo;</span> Fold</button></div>
+                    <div class="tb-seg cs-seg" role="group" aria-label="Bubble colour">
+                        <span class="tb-cap">Colour</span>
+                        <button class="color-btn btn-toggle" data-color="tariff" title="The map's tariff colours: red above the median, blue below">Tariff</button>
+                        <button class="color-btn btn-toggle" data-color="region" title="Each economy's region">Region</button>
+                        <button class="color-btn btn-toggle" data-color="dev" title="Developed, developing or least developed">Development</button>
+                    </div>
+                    <div class="tb-seg cs-seg" role="group" aria-label="Bubble size">
+                        <span class="tb-cap">Size</span>
+                        <button class="bubble-btn btn-toggle" data-bubble="duty" title="Estimated duties paid">Duties paid</button>
+                        <button class="bubble-btn btn-toggle" data-bubble="imports" title="Value of imports">Imports</button>
+                    </div>
+                    <div class="cmp-colors" id="cmp-side-key"></div>
+                    <div class="cmp-wrap" id="cmp-side-wrap"><svg class="cmp-svg" role="img"></svg><div class="sc-tip" hidden></div></div>
+                    <p class="v-note" id="cmp-side-note"></p>
+                </div>
+            </aside>
             <!-- Top of the stage: what is shown (left) and the view (right), laid on the map or the chart -->
             <div class="stage-top">
                 <div class="stage-l">
@@ -165,8 +187,14 @@
                         </div>
                     </div>
                     <div class="tb-fld sub-fld" id="compare-opts">
-                        <span class="tb-cap">Bubble size</span>
+                        <div class="tb-seg" id="color-group" role="group" aria-label="Bubble colour">
+                            <span class="tb-cap">Bubble colour</span>
+                            <button class="color-btn btn-toggle" data-color="tariff" title="The map's tariff colours: red above the median, blue below">Tariff</button>
+                            <button class="color-btn btn-toggle" data-color="region" title="Each economy's region">Region</button>
+                            <button class="color-btn btn-toggle" data-color="dev" title="Developed, developing or least developed">Development level</button>
+                        </div>
                         <div class="tb-seg" id="bubble-group" role="group" aria-label="Bubble size">
+                            <span class="tb-cap">Bubble size</span>
                             <button class="bubble-btn btn-toggle" data-bubble="duty" title="Estimated duties paid">Duties paid</button>
                             <button class="bubble-btn btn-toggle" data-bubble="imports" title="Value of imports">Imports</button>
                         </div>

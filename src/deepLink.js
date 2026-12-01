@@ -11,7 +11,7 @@ export const DeepLink = {
         const g = (k) => h.get(k);
         return {
             year: +g('y') || null, product: g('p'), region: g('r'), focus: g('c'), view: g('v'),
-            lens: g('l'), tab: g('t'), into: g('fi'), show: g('fs'), dir: g('fd'), raceWho: g('rw'), raceOf: g('ro'), bubble: g('b'),
+            lens: g('l'), tab: g('t'), into: g('fi'), show: g('fs'), dir: g('fd'), raceWho: g('rw'), raceOf: g('ro'), bubble: g('b'), colorBy: g('cb'),
             flowView: g('f'),      // links from before the lenses (Importers / Top 15 / Regions / All flows)
         };
     },
@@ -32,6 +32,7 @@ export const DeepLink = {
         if (l.raceWho === 'buyers' || l.raceWho === 'suppliers') STATE.raceWho = l.raceWho;
         if (l.raceOf === 'all' || l.raceOf === 'high') STATE.raceOf = l.raceOf;
         if (l.bubble === 'imports' || l.bubble === 'duty') STATE.bubble = l.bubble;
+        if (['tariff', 'region', 'dev'].includes(l.colorBy)) STATE.colorBy = l.colorBy;
         // 3D = the tariff walls, which belong to the Tariffs lens
         STATE.want3d = l.view === '3d';
         if (STATE.want3d && !l.lens && !old) STATE.lens = 'tariffs';
@@ -53,7 +54,10 @@ export const DeepLink = {
             if (STATE.raceWho !== 'suppliers') p.set('rw', STATE.raceWho);
             if (STATE.raceOf !== 'high') p.set('ro', STATE.raceOf);
         }
-        if (STATE.tab === 'compare' && STATE.bubble !== 'duty') p.set('b', STATE.bubble);
+        // the bubbles are drawn in the Compare view and beside the 3D walls
+        const bubbles = STATE.tab === 'compare' || STATE.view === '3d';
+        if (bubbles && STATE.bubble !== 'duty') p.set('b', STATE.bubble);
+        if (bubbles && STATE.colorBy !== 'tariff') p.set('cb', STATE.colorBy);
         history.replaceState(null, '', `#${p.toString()}`);
     },
 };

@@ -48,6 +48,25 @@ export const CONFIG = {
         colors: ['#8c8279', '#e8d28f', '#fbaf17', '#e07b00', '#8a4300'],
     },
 
+    // Compare bubbles coloured by group instead of by tariff. Regions: five hues that stay apart for colour-blind readers
+    // in a scatter (any two can touch); development is ordered, so one hue from light to dark (least developed = darkest).
+    // `id` matches countries.json (region; dev 'north' / 'south'; ldc).
+    groups: {
+        region: {
+            label: 'Region',
+            items: [{ id: 'Africa', label: 'Africa', color: '#a35f2a' }, { id: 'Americas', label: 'Americas', color: '#89ae37' },
+                { id: 'Asia', label: 'Asia', color: '#8b2868' }, { id: 'Europe', label: 'Europe', color: '#235bc8' },
+                { id: 'Oceania', label: 'Oceania', color: '#10b1ca' }],
+            none: { id: null, label: 'No region recorded', color: '#aea29a' },
+        },
+        dev: {
+            label: 'Development level',
+            items: [{ id: 'north', label: 'Developed', color: '#4fb3a9' }, { id: 'south', label: 'Developing', color: '#1f8a80' },
+                { id: 'ldc', label: 'Least developed', color: '#0b4f49' }],
+            none: { id: null, label: 'Not classified', color: '#aea29a' },
+        },
+    },
+
     // Tariffs: wall height (3D) is the absolute simple-average tariff (%), capped. Colour (walls, 2D circles, scatter dots) is
     // diverging around the MEDIAN economy for the selected goods / measure (see TARIFF_SCALE below): UN blue = below the
     // median, neutral grey = at it, UN red = above, dark red = the cap.
@@ -145,6 +164,7 @@ export const STATE = {
     raceWho: 'suppliers',    // Over time: 'suppliers' | 'buyers'
     raceOf: 'high',          // Over time: of the highest-need economies or all
     bubble: 'duty',          // Compare: bubble size = 'duty' | 'imports'
+    colorBy: 'tariff',       // Compare: bubble colour = 'tariff' | 'region' | 'dev'
 
     // loaded data
     countries: {}, products: null, tariffs: {}, water: {}, walls: {}, flowsByYear: {}, trend: null,

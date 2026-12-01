@@ -9,6 +9,7 @@
 @panel-w: 360px;
 @legend-w: 232px;
 @plant-key: #f39200;      // LEVEL_COLORS[1] (scene.js): the legend's size dots
+@reach-key: #783f89;      // REACH.colors[4] (scene.js): no plant on record within 10 km (the Monitor's purple of need)
 @tariff-hi: #eb1f48;      // the Monitor's red: tariff above the median economy
 @tariff-lo: #bdb4ac;      // at or below: a neutral grey (the map owns blue and orange)
 
@@ -106,6 +107,13 @@ button { font-family: @font-family; }
   height: 7px; background: #e4e0dc; display: block; overflow: hidden;
   i { display: block; height: 100%; background: @unblue-darker; }
 }
+// no plant on record within 10 km: a purple bar; the row colours the map by it (pressed: a purple rule and tint)
+.tp-reach {
+  .tp-bar i { background: @reach-key; }
+  .tp-row-sub { grid-column: 1 / -1; color: @unblue-dark; }
+  &.on { background: fade(@reach-key, 7%); box-shadow: inset 3px 0 0 @reach-key; padding-left: 8px; padding-right: 4px;
+    .tp-row-sub { color: @reach-key; } }
+}
 
 .tp-ctx {
   p { margin: 4px 0; font-size: 12.5px; line-height: 1.35;
@@ -140,7 +148,20 @@ button { font-family: @font-family; }
   padding: 9px 12px 8px; background: @veil-solid; border-radius: @radius-ui; font-size: 10.5px; color: @ungrey-text;
 }
 .tp-lg-h { font: 700 11.5px/1.2 @font-family; color: @ungrey-dark; margin-bottom: 5px; small { font-weight: 400; color: @ungrey-text; } }
-.tp-ramp { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; i { height: 9px; display: block; } }
+// what colours the columns: people per km² or the distance to a plant (both keys share one place, so the size stays)
+.tp-lg-seg {
+  display: flex; margin-bottom: 7px; border-radius: @radius-ui; overflow: hidden; box-shadow: 0 0 0 1px #dcd6d0;
+  button {
+    flex: 1 1 auto; border: 0; height: 24px; padding: 0 6px; background: #fff; color: @ungrey-dark; white-space: nowrap;
+    font: 600 11px/1 @font-family; cursor: pointer;
+    &:hover { color: @unblue-text; }
+    &.on { background: @unblue-darker; color: #fff; }
+    &:focus-visible { outline: 2px solid @unblue; outline-offset: -2px; }
+    & + button { border-left: 1px solid #dcd6d0; }
+  }
+}
+.tp-lg-alt { display: grid; > div { grid-area: 1 / 1; min-width: 0; } .off { visibility: hidden; } }
+.tp-ramp { display: grid; grid-template-columns: repeat(var(--n, 6), 1fr); gap: 1px; i { height: 9px; display: block; } }
 .tp-ticks { position: relative; height: 13px; margin-top: 2px; font-variant-numeric: tabular-nums;
   span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; } }
 .tp-lvls { display: flex; flex-wrap: wrap; gap: 2px 10px; color: @ungrey-dark;

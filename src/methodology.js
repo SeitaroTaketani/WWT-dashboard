@@ -103,7 +103,9 @@ export const METHODOLOGY_HTML = `
         <dt>Why arcs into the same economy differ</dt>
         <dd>The importer sets a rate per HS code; each supplier ships a different mix of codes. The corridor's effective rate is the trade-weighted mix of the importer's rates, so, for example, a supplier shipping mostly water-purifying machinery (HS 842121) to Ethiopia faces 30%, while one shipping mostly control panels (HS 853710) faces 5%. With a single HS code selected, all arcs into one economy share its rate (except duty-free intra-EU trade). The arc tooltip lists the main products, their share and the importer's rate for each.</dd>
         <dt>Compare (need against tariff)</dt>
-        <dd>Each bubble is an economy with both a water-need and a tariff estimate; colour = tariff on the map's scale, size = estimated duties paid (or imports).
+        <dd>Each bubble is an economy with both a water-need and a tariff estimate; size = estimated duties paid (or imports), colour = tariff on the map's scale,
+        or the region or level of development (developed, developing, least developed). Beside the 3D walls the same chart sits in a bar that folds away,
+        linked to the map both ways.
         The outlined corner is the <strong>high need · high tariff</strong> group: the top-quarter need cut-off (about the point where a majority lacks safely managed water)
         and a tariff above the median economy. These thresholds are relative, not policy standards. Need and tariff are single-year figures, so choosing another year only
         changes the bubble sizes. Economies without a safely-managed-water estimate (e.g. China) cannot be placed and are named under the chart.</dd>

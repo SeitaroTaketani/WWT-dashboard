@@ -99,7 +99,35 @@ ok(await S(() => window.Map3D.camera.zoom) > zoom2d, '3D walls: framed closer th
     });
     ok(box.xs.every(p => p.x > 0 && p.x < box.w && p.y > 0 && p.y < box.h), '3D walls: the Americas to Japan and Australia are on the stage');
 }
-await S(() => window.App.focusCountry('ETH')); await page.waitForTimeout(1200);
+// Beside the walls: the Compare bubbles, linked both ways; they fold away
+{
+    const side = () => S(() => ({ shown: document.body.classList.contains('cmp-side'), folded: document.body.classList.contains('cmp-folded'),
+        dots: document.querySelectorAll('#cmp-side circle.cmp-b').length, map: window.Map3D.container.clientWidth }));
+    const open = await side();
+    ok(open.shown && !open.folded && open.dots === 135, `3D walls: need against tariff beside the map (${open.dots} bubbles)`);
+    const hit = await page.locator('#cmp-side circle.cmp-b[data-iso="ETH"]').boundingBox();
+    await page.mouse.move(hit.x + hit.width / 2, hit.y + hit.height / 2); await page.waitForTimeout(500);
+    ok(await S(() => window.Map3D.hoverIso === 'ETH') && /Ethiopia/.test(await page.textContent('#cmp-side .sc-tip')), 'side bar: pointing at a bubble lights its walls');
+    const box = await page.locator('#map-container').boundingBox();
+    const sp = await S(() => window.Map3D.screenOf('TCD'));
+    await page.mouse.move(box.x + sp.x, box.y + sp.y + 3); await page.waitForTimeout(800);
+    ok(await S(() => document.querySelector('#cmp-side circle.cmp-b.hover')?.dataset.iso === 'TCD'), 'side bar: pointing at an economy on the map rings its bubble');
+    await page.mouse.move(5, 5);
+    await page.click('#cmp-side [data-color="region"]'); await page.waitForTimeout(1200);
+    ok(await S(() => getComputedStyle(document.querySelector('#cmp-side circle.cmp-b[data-iso="ETH"]')).fill) === 'rgb(163, 95, 42)'
+        && /Africa.*Oceania/.test(await page.textContent('#cmp-side-key')) && page.url().includes('cb=region'), 'side bar: bubbles coloured by region, cb=region in the link');
+    await page.click('#cmp-side [data-color="tariff"]');
+    await page.click('#cmp-fold'); await page.waitForTimeout(900);
+    const folded = await side();
+    ok(folded.folded && folded.map > open.map + 200 && await page.isVisible('#cmp-open') && !(await page.isVisible('#cmp-side-wrap')),
+        `side bar folds to a tab, the map takes the width (${open.map} → ${folded.map} px)`);
+    await page.click('#cmp-open'); await page.waitForTimeout(900);
+    ok(!(await side()).folded && await page.isVisible('#cmp-side-wrap'), 'side bar opens again');
+    const again = await page.locator('#cmp-side circle.cmp-b[data-iso="ETH"]').boundingBox();
+    await page.mouse.click(again.x + again.width / 2, again.y + again.height / 2); await page.waitForTimeout(1500);
+    ok(await page.textContent('#panel-country-name') === 'Ethiopia', 'side bar: a click selects the economy');
+    await page.mouse.move(5, 5);
+}
 ok(await arcsIn() === 0, `3D walls: a selected economy draws no arcs over the walls (${await arcsIn()})`);
 await page.click('#panel-close-btn'); await page.waitForTimeout(500);
 await page.selectOption('#region-select', 'Africa'); await page.waitForTimeout(1200);
@@ -265,6 +293,16 @@ await tab('compare');
     ok(page.url().includes('c=ETH') && await page.textContent('#panel-country-name') === 'Ethiopia', 'Compare: a click opens the profile');
     await page.click('#bubble-group [data-bubble="imports"]'); await page.waitForTimeout(500);
     ok(page.url().includes('b=imports'), 'Compare: bubble size = imports');
+    const fill = (iso) => S(`getComputedStyle(document.querySelector('#cmp-svg circle.cmp-b[data-iso="${iso}"]')).fill`);
+    await page.click('#color-group [data-color="dev"]'); await page.waitForTimeout(1200);
+    ok(await fill('ETH') === 'rgb(11, 79, 73)' && await fill('USA') === 'rgb(79, 179, 169)' && await fill('IND') === 'rgb(31, 138, 128)'
+        && /Developed.*Developing.*Least developed/.test(await page.textContent('#cmp-colors')) && page.url().includes('cb=dev'),
+        'Compare: bubble colour = development level (developed, developing, least developed), with its key');
+    await page.click('#color-group [data-color="region"]'); await page.waitForTimeout(1200);
+    ok(await fill('ETH') === 'rgb(163, 95, 42)' && await fill('USA') === 'rgb(137, 174, 55)' && /Africa.*Americas.*Asia.*Europe.*Oceania/.test(await page.textContent('#cmp-colors')),
+        'Compare: bubble colour = region');
+    await page.click('#color-group [data-color="tariff"]'); await page.waitForTimeout(300);
+    ok(!page.url().includes('cb=') && /median 4\.0%/.test(await page.textContent('#cmp-colors')), 'Compare: back to the tariff colours');
     await page.click('#panel-close-btn'); await page.waitForTimeout(300);
 }
 
@@ -326,6 +364,12 @@ await page.waitForTimeout(1500);
 await page.waitForFunction(() => /7 in 10.*6\.4%.*\$871 million/s.test(document.querySelector('.st-hero')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
 // the equipment chapter waits for every economy's imports (trend.json)
 await page.waitForFunction(() => window.__Story.f?.pp, null, { timeout: 30000 }).catch(() => {});
+// the figures the words are made of (checked again below, after other ways into the story)
+const storyFigures = () => page.evaluate(() => {
+    const f = window.__Story.f;
+    return [f.year, f.imp, f.duty, f.dutyHi, f.hi, f.lo, f.median, f.group.n, f.group.of, f.people.above, f.per.high.per100].map(v => v.toFixed(3)).join(' ');
+});
+const refFigures = await storyFigures();
 {
     const st = await page.evaluate(() => ({
         open: document.body.classList.contains('story'), hash: location.hash,
@@ -461,6 +505,28 @@ await page.waitForFunction(() => window.__Story.f?.pp, null, { timeout: 30000 })
     await page.waitForTimeout(2500);
     ok(await page.evaluate(() => document.body.classList.contains('story') && document.body.dataset.chapter === 'group'
         && document.querySelector('.st-step.on')?.dataset.step === '4' && location.hash === ''), 'a chapter link (#story=4) opens the story on that chapter, the address bare');
+    // The figures are the reference view's however the story is reached. (1) A link to the spare-parts chapter: the story
+    // is built again when trend.json arrives, while that chapter shows the parts
+    await page.goto('about:blank');
+    await page.goto(BASE + '#story=5');
+    await page.waitForFunction(() => window.__wwtReady === true && window.__Story.f?.pp, null, { timeout: 60000 });
+    await page.waitForTimeout(2500);
+    const viaParts = await storyFigures();
+    ok(viaParts === refFigures && await page.evaluate(() => document.body.dataset.chapter === 'parts' && window.__STATE.product === 'parts'
+        && Object.values(window.__STATE.tariffView).every(t => t.n <= 3)),
+        `#story=5: the story keeps the reference figures while the chapter shows the parts${viaParts === refFigures ? '' : `: ${viaParts} vs ${refFigures}`}`);
+    // (2) From the explorer on another year and other goods; the explorer gets its view back on the way out
+    await page.goto('about:blank');
+    await page.goto(BASE + '#y=2012&p=filtration');
+    await page.waitForFunction(() => window.__wwtReady === true, null, { timeout: 60000 });
+    await page.click('#story-btn');
+    await page.waitForFunction(() => document.body.classList.contains('story') && window.__Story.f?.pp, null, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    const viaExplorer = await storyFigures();
+    ok(viaExplorer === refFigures, `Story button from 2012 · filtration: the story keeps the reference figures${viaExplorer === refFigures ? '' : `: ${viaExplorer} vs ${refFigures}`}`);
+    await page.click('.st-top [data-st-explore]');
+    await page.waitForTimeout(2000);
+    ok(page.url().includes('y=2012') && page.url().includes('p=filtration'), 'leaving the story gives the explorer its year and goods back');
 }
 
 await browser.close();

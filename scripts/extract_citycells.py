@@ -7,13 +7,15 @@ capital, and every centre of at least BIG people. A city's window is a square ar
 of a circle as large as the urban centre plus WINDOW_PAD_KM from the centre to each side, within [MIN_KM, MAX_KM]. A cell
 belongs to the economy its centre lies in (process_treatment.locate, the page's rule for plants and cities); only the city's
 economy's cells are kept. A window of more than CITY_BUDGET populated cells is drawn in cells of 2x2. People are rounded
-to whole people per cell (the page says "about N people"; the file packs much smaller).
+to whole people per cell (the page says "about N people"; the file packs much smaller). Each cell also counts its people
+with no plant on record within 10 km ("far", extract_ghspop.far_from_plants: the same rule as the economies' grids).
 
 Output arrays: per city id (UCDB), step (in 30" cells), r0/c0 (its first row/column, in cells of `step` from the grid's
-origin lon0/lat0/res), off/len (its slice of r, c, pop); r and c are uint8 offsets from r0/c0.
+origin lon0/lat0/res), off/len (its slice of r, c, pop, far); r and c are uint8 offsets from r0/c0; far is the share of
+the cell's people with no plant on record within 10 km, in 255ths.
 
 Usage:  python scripts/extract_citycells.py <GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.tif>
-Needs tifffile + imagecodecs (as extract_ghspop.py) and shapely; run after `npm run data` (public/data/countries.json).
+Needs what extract_ghspop.py needs; run after it and `npm run data` (public/data/countries.json).
 """
 import math
 import os
@@ -28,6 +30,7 @@ import tifffile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from process_treatment import PUBLIC, RAW, economy_index, load_json, locate  # noqa: E402
+from extract_ghspop import REACH_KM, far_from_plants, far_share, plant_tree  # noqa: E402
 
 OUT = os.path.join(RAW, 'ghs_pop_2025_cities.npz')
 LABELS = 10               # the largest cities of an economy (the panel lists 8; the map names up to 14)
@@ -84,6 +87,7 @@ def main(tif):
     t0 = time.time()
     countries = load_json(os.path.join(PUBLIC, 'data', 'countries.json'))
     tree, owner = economy_index(countries)
+    plants, _ = plant_tree()
     z = np.load(os.path.join(RAW, 'ghs_pop_2025_grids.npz'))
     lon0, lat0, res = float(z['lon0']), float(z['lat0']), float(z['res'])
     coarse = {iso for iso, s in zip(z['isos'].tolist(), z['step'].tolist()) if s > 1}
@@ -98,7 +102,7 @@ def main(tif):
     print(f'{len(pick)} cities in {pick.iso.nunique()} economies drawn coarser than 30"')
 
     ids, ks, offs, lens, rs0, cs0 = [], [], [], [], [], []
-    out_r, out_c, out_p = [], [], []
+    out_r, out_c, out_p, out_f = [], [], [], []
     n = 0
     with tifffile.TiffFile(tif) as tf:
         T = Tiles(tf)
@@ -119,6 +123,7 @@ def main(tif):
             eco, _ = locate(tree, owner, lon0 + (ci + 0.5) * res, lat0 - (rr + 0.5) * res)
             mine = np.array([e == c.iso for e in eco])
             rr, ci, pop = rr[mine], ci[mine], pop[mine]
+            far = pop * far_from_plants(plants, lon0 + (ci + 0.5) * res, lat0 - (rr + 0.5) * res)
             k = 1
             while len(np.unique((rr // k).astype(np.int64) * T.W + ci // k)) > CITY_BUDGET:
                 k += 1
@@ -137,14 +142,17 @@ def main(tif):
             out_r.append((ur - ur.min()).astype(np.uint8))
             out_c.append((uc_ - uc_.min()).astype(np.uint8))
             # whole people (the page shows "about N people"; it also packs much smaller)
-            out_p.append(np.round(np.bincount(inv, weights=pop.astype(np.float64))).astype(np.float32))
+            cell = np.bincount(inv, weights=pop.astype(np.float64))
+            out_p.append(np.round(cell).astype(np.float32))
+            out_f.append(far_share(np.bincount(inv, weights=far.astype(np.float64)), cell))
             if j % 100 == 0:
                 print(f'  {j:>5} {c.name[:24]:<24} {half:4.0f} km {len(u):>6} cells  {time.time() - t0:5.0f}s')
 
     np.savez_compressed(
         OUT, lon0=lon0, lat0=lat0, res=res, id=np.array(ids, np.int32), step=np.array(ks, np.int16),
         off=np.array(offs, np.int32), len=np.array(lens, np.int32), r0=np.array(rs0, np.int32), c0=np.array(cs0, np.int32),
-        r=np.concatenate(out_r), c=np.concatenate(out_c), pop=np.concatenate(out_p))
+        r=np.concatenate(out_r), c=np.concatenate(out_c), pop=np.concatenate(out_p), far=np.concatenate(out_f),
+        reach_km=REACH_KM)
     print(f'{n:,} cells around {len(ids)} cities -> {OUT} ({os.path.getsize(OUT) / 1e6:.1f} MB, {time.time() - t0:.0f}s)')
 
 
