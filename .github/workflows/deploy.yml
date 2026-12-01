@@ -25,7 +25,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm run build
+      # Link previews (og:image) need the address this copy of the site is published at: <owner>.github.io/<repo>/
+      - name: Build
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          export SITE_URL="https://${OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          echo "SITE_URL=${SITE_URL}"
+          npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
