@@ -39,6 +39,7 @@
   "water_countries": 158,
   "countries": 243,
   "countries_missing_coords": [],
+  "countries_without_region": [],
   "walls": {
     "countries": 243,
     "cages": [

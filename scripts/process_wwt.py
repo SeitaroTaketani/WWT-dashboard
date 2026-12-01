@@ -9,6 +9,7 @@ Inputs  (all inside this repository, see data/raw/README.md):
   data/raw/un_m49_names.csv                     official UN names, UNSD M49 standard (scripts/extract_m49.py)
   data/raw/meta.json                            ISO3 names + label coordinates
   public/data/country_classification.json       UNCTAD regions & development status (also read by the app)
+  scripts/m49_regions.py                        UNSD M49 continents for the economies UNCTAD's classification leaves without a region
   public/assets/worldmap-economies-4326.topo.json  UN map (wall geometry; also drawn by the app)
 
 Outputs (public/data/):
@@ -31,6 +32,7 @@ import sys
 import pandas as pd
 import pycountry
 import topojson_decode  # local helper (scripts/topojson_decode.py)
+from m49_regions import FALLBACK_REGION  # local helper (scripts/m49_regions.py)
 from shapely.geometry import Polygon, MultiPolygon, Point
 from shapely.ops import unary_union
 
@@ -226,6 +228,7 @@ def main():
         c = cls['countries'].get(iso, {})
         regs = c.get('regions', [])
         top = next((region_names[r] for r in regs if r in ('5100', '5200', '5300', '5400', '5500')), None)
+        top = top or FALLBACK_REGION.get(iso)     # UNCTAD's list leaves out small states and territories: their M49 continent
         sids, ldc_flag = sids_flags.get(iso, (False, False))
         # The official UN name (M49) first; else UNCTAD's classification (e.g. "China, Taiwan Province of"), then
         # Comtrade-style meta names, tidied. Labels on the map use the same official name: no informal short forms.
@@ -264,6 +267,7 @@ def main():
             countries[iso]['coords'] = ll
     dump('countries.json', countries)
     report['countries_missing_coords'] = [k for k, v in countries.items() if not v['coords'] and k in active]
+    report['countries_without_region'] = [k for k, v in countries.items() if not v['region']]      # none: every economy is in a region
     report['walls'] = wall_report
 
     # ── Checks (validation.json, read by qa/interact.mjs) ────────────────────

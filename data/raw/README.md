@@ -14,7 +14,8 @@ Re-running the pipeline on these files reproduces the committed outputs byte for
 | `meta.json` | ISO3 country names and label coordinates | From the UNCTAD map-chart style package |
 
 Also read by the pipeline (and by the app): `public/data/country_classification.json` (UNCTAD regions and
-development status) and `public/assets/worldmap-economies-4326.topo.json` (UN map).
+development status) and `public/assets/worldmap-economies-4326.topo.json` (UN map). The 64 economies that UNCTAD's
+classification leaves without a region (small states and territories) take their UNSD M49 continent from `scripts/m49_regions.py`.
 
 ## The treatment page (`treatment.html`)
 

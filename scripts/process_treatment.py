@@ -34,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import topojson_decode  # noqa: E402  local helper (scripts/topojson_decode.py)
+from m49_regions import FALLBACK_REGION, M49_CONTINENT  # noqa: E402  local helper (scripts/m49_regions.py)
 
 RAW = os.path.join(REPO, 'data', 'raw')
 PUBLIC = os.path.join(REPO, 'public')
@@ -47,15 +48,8 @@ WORKING = {'Operational', 'Not Reported', 'Construction Completed'}
 CITY_REACH_KM = 5               # a plant serves a city when it lies within the city's radius + this
 MIN_CELL_POP = 1.0              # cells with fewer people are rounding noise of the source grid
 
-# Continents (UNSD M49) for the economies that UNCTAD's classification leaves without a region (mostly territories)
-M49_CONTINENT = {
-    'Africa': 'CPV MYT REU SHN STP SYC IOT ATF',
-    'Americas': 'ABW AIA ATG BES BLM BMU CUW CYM DMA FLK GLP GUF KNA LCA MSR MTQ SPM SXM TCA VCT VGB VIR BVT SGS',
-    'Asia': 'MAC PSE',
-    'Europe': 'AND FRO GIB IMN LIE MCO SMR VAT',
-    'Oceania': 'ASM COK FSM GUM KIR MHL MNP NIU NRU PLW PYF TKL TON TUV WLF WSM CCK CXR HMD NFK PCN UMI',
-}
-FALLBACK_REGION = {iso: reg for reg, s in M49_CONTINENT.items() for iso in s.split()}
+# Continents (UNSD M49) for the economies that UNCTAD's classification leaves without a region (mostly territories):
+# scripts/m49_regions.py, shared with process_wwt.py (which now writes them into countries.json)
 
 
 def load_json(p):

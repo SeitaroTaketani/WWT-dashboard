@@ -301,6 +301,11 @@ await tab('compare');
     await page.click('#color-group [data-color="region"]'); await page.waitForTimeout(1200);
     ok(await fill('ETH') === 'rgb(163, 95, 42)' && await fill('USA') === 'rgb(137, 174, 55)' && /Africa.*Americas.*Asia.*Europe.*Oceania/.test(await page.textContent('#cmp-colors')),
         'Compare: bubble colour = region');
+    // every economy has a region: those UNCTAD's classification leaves out take their UN M49 continent (scripts/m49_regions.py)
+    const noRegion = await S(() => window.__Data.burden().pts.filter(p => !window.__STATE.countries[p.iso]?.region).length);
+    ok(noRegion === 0 && validation.countries_without_region.length === 0 && await fill('STP') === 'rgb(163, 95, 42)' && await fill('TON') === 'rgb(16, 177, 202)'
+        && !/No region recorded/.test(await page.textContent('#cmp-colors')),
+        'Compare: every bubble has a region (Sao Tome and Principe in Africa, Tonga in Oceania), none grey');
     await page.click('#color-group [data-color="tariff"]'); await page.waitForTimeout(300);
     ok(!page.url().includes('cb=') && /median 4\.0%/.test(await page.textContent('#cmp-colors')), 'Compare: back to the tariff colours');
     await page.click('#panel-close-btn'); await page.waitForTimeout(300);

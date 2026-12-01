@@ -138,7 +138,8 @@ the scope again.
 ways: pointing at a bubble lights its walls, pointing at an economy rings its bubble, a click selects it. The bar folds to a
 tab and the map takes the width; it starts folded in a window under 1180 × 700 px and remembers the viewer's choice.
 **Bubble colour** (here and in Compare; `cb` in the link): the map's tariff colours, region, or development level
-(developed, developing, least developed; `CONFIG.groups`). Economies whose region the data do not record are grey.
+(developed, developing, least developed; `CONFIG.groups`). Every economy has a region: UNCTAD's classification leaves out
+64 small states and territories, which take their UN M49 continent (`scripts/m49_regions.py`); an economy without one would be grey.
 
 Views: **Over time** (`src/views/race.js`: a bar race of suppliers or buyers, of the highest-need or all economies, run by the time line;
 trade values only), **Compare** (`compare.js`: need × tariff bubbles, size = duties or imports, the high need · high tariff corner). Tariffs are MFN only: applied (AHS) rates stay in `public/data/tariffs.json`

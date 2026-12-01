@@ -23,6 +23,7 @@ export const METHODOLOGY_HTML = `
         <dt>HS code</dt><dd>Harmonized System: the international classification of traded goods; six digits identify a product (for example 842121, machinery for filtering or purifying water).</dd>
         <dt>Safely managed drinking water</dt><dd>Water from an improved source on the premises, available when needed and free from contamination (SDG indicator 6.1.1, WHO/UNICEF JMP).</dd>
         <dt>Economy</dt><dd>A country or territory with its own trade and tariff statistics, as in UNCTAD's statistics. The EU's members are economies; in comparisons across economies the EU counts once.</dd>
+        <dt>Region</dt><dd>UNCTAD's five regions: Africa, Americas, Asia, Europe, Oceania. Small states and territories that UNCTAD's classification does not list (Seychelles, Tonga and French Polynesia, for example) are placed in their UN M49 continent.</dd>
         <dt>Highest-need economies</dt><dd>The quarter of the 158 economies with a JMP estimate where the share without safely managed drinking water is highest (at least 52%, so most people go without).</dd>
         <dt>Least developed countries</dt><dd>The UN group of low-income economies facing severe structural impediments to sustainable development (LDCs).</dd>
         <dt>Estimated duties</dt><dd>Trade value × the importer's MFN rate on each product: an upper bound of what is collected, since tariff preferences and duty exemptions are not counted.</dd>
