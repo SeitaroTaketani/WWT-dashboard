@@ -1,0 +1,221 @@
+// Where wastewater is treated (treatment.html). The Monitor's chrome (header, controls) and its rules: emphasis by colour
+// and weight, not boxes; 2px corners; words laid on the map on a pale veil; caveats in ochre text.
+@import 'variables.less';
+@import 'controls.less';
+@import 'header.less';
+
+@veil-solid: rgba(243, 248, 253, 0.96);
+@strip-h: 132px;
+@panel-w: 360px;
+@legend-w: 206px;
+@plant-key: #f39200;      // LEVEL_COLORS[1] (scene.js): the legend's size dots
+@tariff-hi: #eb1f48;      // the Monitor's red: tariff above the median economy
+@tariff-lo: #bdb4ac;      // at or below: a neutral grey (the map owns blue and orange)
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100dvh; }
+body.tp {
+  font-family: @font-family; font-size: 13px; line-height: 1.4; color: @ungrey-dark; background: @unblue-bg-alt;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+button { font-family: @font-family; }
+.hidden { display: none !important; }
+
+.c-need { color: @ink-need; }
+.c-hi { color: @ink-hi; }
+.c-lo { color: @ink-lo; }
+.c-caveat { color: @caveat; }
+
+// ── Stage ──────────────────────────────────────────────────────────────────
+#tp-stage { flex: 1; position: relative; min-height: 0; overflow: hidden; background: @unblue-bg-alt; }
+#tp-map {
+  position: absolute; inset: 0;
+  canvas { display: block; touch-action: none; }
+}
+.tp-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+
+// City labels: a crisp white halo (8 directions + a glow) so names read over columns and dots; the 3 largest and the
+// capital in bold, the largest also larger
+.tp-city {
+  display: flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; pointer-events: auto;
+  font: 600 11px/1 @font-family; color: @ungrey-dark;
+  text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 -1.5px 0 #fff, 0 1.5px 0 #fff,
+    -1.5px 0 0 #fff, 1.5px 0 0 #fff, 0 0 5px #fff;
+  i { width: 7px; height: 7px; border-radius: 50%; background: #fff; border: 2px solid @ungrey-dark; flex-shrink: 0; margin-left: -3.5px; }
+  &.cap span { font-weight: 700; }
+  &.big span { font-size: 12.5px; font-weight: 700; color: #000; }
+  // no plant on record within reach: an ochre ring
+  &.none i { border-color: @caveat; background: #fff; box-shadow: 0 0 0 2px rgba(154, 94, 34, 0.25); }
+  &:hover span { color: @unblue-text; }
+}
+
+// ── Profile (left): the place, its share, the levels as filters ─────────────
+#tp-panel {
+  position: absolute; z-index: 5; left: 0; top: 0; bottom: @strip-h; width: @panel-w;
+  overflow-y: auto; padding: 14px 22px 16px 18px;
+  // solid behind every word (the text stops 22px from the edge), fading over the last 18px only
+  background: linear-gradient(90deg, @veil-solid calc(100% - 18px), rgba(243, 248, 253, 0));
+}
+.tp-crumbs {
+  font-size: 12px; color: @ungrey-text; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  a { color: @unblue-dark; font-weight: 600; text-decoration: none; &:hover { text-decoration: underline; } }
+  i { font-style: normal; color: @ungrey; }
+}
+.tp-place { font: 700 24px/1.15 @font-family; color: #000; margin: 4px 0 4px; letter-spacing: -0.01em; }
+.tp-big b {
+  display: inline-block; font: 800 50px/1 @font-family; color: @unblue-darker; letter-spacing: -0.02em;
+  border-bottom: 4px solid @unblue; padding-bottom: 2px;
+}
+.tp-lede { font: 600 14px/1.35 @font-family; color: @ungrey-dark; margin: 8px 0 2px; }
+.tp-sub { font-size: 12.5px; color: @ungrey-text; margin: 0; }
+
+.tp-sec { margin-top: 13px; }
+.tp-sec-h {
+  font: 700 12px/1.3 @font-family; color: @ungrey-dark; margin-bottom: 4px;
+  small { font-weight: 400; color: @ungrey-text; margin-left: 4px; }
+}
+.tp-row {
+  display: grid; align-items: center; column-gap: 8px; width: 100%; padding: 3px 0; border: 0; background: none;
+  font: 400 12.5px/1.25 @font-family; color: @ungrey-dark; text-align: left;
+  grid-template-columns: minmax(0, 1fr) 84px 46px;
+  .tp-row-name { grid-column: 1; grid-row: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tp-bar { grid-column: 2; grid-row: 1; }
+  .tp-row-val { grid-column: 3; grid-row: 1; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tp-row-sub { grid-column: 1; grid-row: 2; font-size: 11px; line-height: 1.2; color: @ungrey-text; }
+}
+.tp-lvl {
+  grid-template-columns: 16px 10px minmax(0, 1fr) 84px 46px; cursor: pointer;
+  input { grid-column: 1; grid-row: 1; margin: 0; accent-color: @unblue-dark; cursor: pointer; }
+  .tp-key { grid-column: 2; grid-row: 1; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2px #d8d2cc; }
+  .tp-row-name { grid-column: 3; }
+  .tp-bar { grid-column: 4; }
+  .tp-row-val { grid-column: 5; }
+  .tp-row-sub { grid-column: 3; }
+  &:has(input:not(:checked)) { color: @ungrey-text; .tp-key, .tp-bar i { opacity: 0.3; } }
+}
+.tp-link {
+  cursor: pointer; border-radius: @radius-ui;
+  &:hover .tp-row-name { color: @unblue-text; text-decoration: underline; text-underline-offset: 2px; }
+  &:focus-visible { outline: 2px solid @unblue; outline-offset: 1px; }
+}
+.tp-cityrow {
+  grid-template-columns: minmax(0, 1fr) auto;
+  .tp-row-val { grid-column: 2; grid-row: 1 / span 2; font-weight: 600; }
+}
+.tp-bar {
+  height: 7px; background: #e4e0dc; display: block; overflow: hidden;
+  i { display: block; height: 100%; background: @unblue-darker; }
+}
+
+.tp-ctx {
+  p { margin: 4px 0; font-size: 12.5px; line-height: 1.35;
+    b { font-size: 15px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+    small { display: block; color: @ungrey-text; font-size: 11px; } }
+}
+.tp-more { display: inline-block; margin-top: 4px; font: 600 13px/1.3 @font-family; color: @unblue-dark; text-decoration: none;
+  &:hover { color: @unblue-text; text-decoration: underline; } }
+.tp-caveat, .tp-note { font-size: 12px; line-height: 1.4; margin: 12px 0 0; }
+.tp-caveat { color: @caveat; }
+.tp-note { color: @ungrey-text; }
+
+// ── Map tools (right) ───────────────────────────────────────────────────────
+.tp-tools {
+  position: absolute; z-index: 6; top: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  button {
+    border: 0; background: @veil-solid; color: @ungrey-dark; font: 600 12.5px/1 @font-family; cursor: pointer; min-width: 30px; height: 30px; padding: 0 9px;
+    &:hover { color: @unblue-text; }
+    &:focus-visible { outline: 2px solid @unblue; outline-offset: 1px; }
+  }
+  .tp-seg { display: flex; border-radius: @radius-ui; overflow: hidden; box-shadow: 0 0 0 1px #dcd6d0;
+    button.on { background: @unblue-darker; color: #fff; } }
+  .tp-zoom { display: flex; flex-direction: column; border-radius: @radius-ui; overflow: hidden; box-shadow: 0 0 0 1px #dcd6d0;
+    button { font-size: 17px; font-weight: 400; } button + button { border-top: 1px solid #dcd6d0; } }
+}
+
+// ── Legend (bottom right, over the map; the map is framed above it or to its left) ──
+// Its size is the same in every view: setInset (main.js) measures it once.
+#tp-legend {
+  position: absolute; z-index: 4; right: 14px; bottom: calc(@strip-h + 10px); width: @legend-w;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 9px 12px 8px; background: @veil-solid; border-radius: @radius-ui; font-size: 10.5px; color: @ungrey-text;
+}
+.tp-lg-h { font: 700 11.5px/1.2 @font-family; color: @ungrey-dark; margin-bottom: 5px; small { font-weight: 400; color: @ungrey-text; } }
+.tp-ramp { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; i { height: 9px; display: block; } }
+.tp-ticks { position: relative; height: 13px; margin-top: 2px; font-variant-numeric: tabular-nums;
+  span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; } }
+.tp-lvls { display: flex; flex-wrap: wrap; gap: 2px 10px; color: @ungrey-dark;
+  span { display: inline-flex; align-items: center; gap: 4px; }
+  i { width: 9px; height: 9px; border-radius: 50%; display: block; } }
+.tp-sizes { display: flex; justify-content: space-between; margin-top: 6px;
+  span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+  b { height: 20px; display: flex; align-items: center; justify-content: center; }
+  i { display: block; border-radius: 50%; background: @plant-key; box-shadow: inset 0 0 0 1px #fff; } }
+.tp-lg-note { margin-top: 2px; }
+
+// ── Strip (bottom): every economy ───────────────────────────────────────────
+#tp-strip {
+  position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: @strip-h; padding: 6px 16px 0;
+  background: @veil-solid; border-top: 1px solid @rule-soft; display: flex; flex-direction: column;
+}
+.tp-strip-hd { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; font-size: 11.5px; color: @ungrey-text; }
+.tp-strip-title { font: 700 12px/1.3 @font-family; color: @ungrey-dark; }
+.tp-strip-key .k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: -1px; margin: 0 3px 0 6px;
+  &.lo { background: @tariff-lo; } &.hi { background: @tariff-hi; } &.na { background: #fff; box-shadow: inset 0 0 0 1px @tariff-lo; } }
+#tp-strip-svg {
+  flex: 1; width: 100%; min-height: 0; display: block; overflow: visible;
+  .st-dot { stroke: #fff; stroke-width: 0.7; cursor: pointer; transition: opacity 0.2s;
+    &.hi { fill: @tariff-hi; } &.lo { fill: @tariff-lo; } &.na { fill: #fff; stroke: @tariff-lo; stroke-width: 1; }
+    &.dim { opacity: 0.16; } &:hover { stroke: @ungrey-dark; stroke-width: 1.2; } }
+  .st-sel { pointer-events: none;
+    circle { fill: none; stroke: @ungrey-dark; stroke-width: 1.4; }
+    text { font: 700 11.5px @font-family; fill: #000; paint-order: stroke; stroke: #fff; stroke-width: 3px; } }
+  .st-ref { pointer-events: none;
+    line { stroke: @ungrey-text; stroke-width: 1; stroke-dasharray: 3 3; }
+    text { font: 600 10.5px @font-family; fill: @ungrey-text; }
+    &.region line { stroke: @unblue-dark; } &.region text { fill: @unblue-dark; } }
+  .st-axis { line.base { stroke: #cfc9c4; } text.tick { font: 400 10px @font-family; fill: @ungrey-text; } }
+  .st-none { font: 400 10px @font-family; fill: @ungrey-text; }
+  .st-sep { stroke: #e0dbd6; }
+}
+
+// ── Tooltip, loading ────────────────────────────────────────────────────────
+.tp-tip {
+  position: absolute; z-index: 30; left: 0; top: 0; pointer-events: none; max-width: 280px; padding: 8px 10px;
+  background: #fff; border-radius: @radius-ui; box-shadow: @pop; font-size: 12px; line-height: 1.4; color: @ungrey-dark;
+  b { display: block; font-size: 13px; color: #000; margin-bottom: 1px; }
+  span { display: block; }
+  small { display: block; color: @ungrey-text; margin-top: 2px; }
+}
+.tp-loading { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; font-size: 14px; color: @ungrey-text; background: @unblue-bg-alt; }
+
+// ── Footer ───────────────────────────────────────────────────────────────────
+#tp-footer {
+  background: @unblue-bg; border-top: 1px solid @ungrey-border; padding: 4px 16px 6px; flex-shrink: 0;
+  p { font-size: 10px; line-height: 1.45; color: @ungrey-text; margin: 0; strong { color: @ungrey-dark; font-weight: 700; } }
+  .footer-link { border: 0; background: none; padding: 0; margin-left: 4px; font: 600 10px/1.45 @font-family; color: @unblue-dark; cursor: pointer;
+    &:hover { color: @unblue-text; text-decoration: underline; } }
+}
+
+// ── About the data ───────────────────────────────────────────────────────────
+#tp-about {
+  width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 64px); padding: 0; border: 0; border-radius: @radius-ui;
+  box-shadow: @shadow-lg; color: @ungrey-dark;
+  &::backdrop { background: rgba(35, 31, 32, 0.28); }
+}
+.tp-about-hd { display: flex; justify-content: space-between; align-items: center; padding: 16px 22px 6px; border-bottom: 5px solid @unblue;
+  h2 { font: 700 18px/1.2 @font-family; margin: 0; } .btn-close { font-size: 22px; line-height: 1; } }
+.tp-about-body { padding: 4px 22px 20px; overflow-y: auto;
+  h3 { font: 700 13px/1.3 @font-family; margin: 16px 0 4px; }
+  p { font-size: 13px; line-height: 1.55; margin: 0 0 6px; } }
+
+// ── Phones: a scrolling page, the map first ─────────────────────────────────
+@media (max-width: (@bp-md - 1px)) {
+  body.tp { overflow: auto; height: auto; }
+  #tp-stage { overflow: visible; display: flex; flex-direction: column; }
+  #tp-map { position: relative; height: 58vh; flex-shrink: 0; }
+  #tp-panel { position: static; width: auto; background: none; padding: 12px 16px; overflow: visible; }
+  #tp-strip { position: static; height: 150px; }
+  .tp-strip-key { display: none; }
+  #tp-legend { display: none; }
+  .tp-big b { font-size: 44px; }
+}

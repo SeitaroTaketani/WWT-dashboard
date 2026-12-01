@@ -43,6 +43,13 @@ English UI. UNCTAD house style is the top design priority. Read `README.md` for 
 - **Logo:** UNCTAD's current logo from unctad.org (`public/assets/unctad-logo-en.png`; the stacked `unctad-logo-small-en.png` on phones),
   also drawn on PNG exports; favicon = unctad.org's. The title stays "Wastewater Treatment Technology: Trade & Tariff Monitor" (decided 2026-11-03).
 
+- **Second page: `treatment.html`** ("Where wastewater is treated", `src/treatment/`, made on request 2026-11-25 from the idea of
+  wherewelive.bogachev.fr; re-implemented, nothing copied). Its data: `npm run data:treatment` (`scripts/process_treatment.py`,
+  after `npm run data`) -> `public/data/treatment/` + `scripts/validation_treatment.json`, checked by `qa/treatment.mjs`. Plants,
+  cities and population cells belong to the economy of the UN map they lie in (same `economies-color` convention; areas of no
+  economy belong to none). "People served" is capped at the population and is a floor (records are incomplete; LDC figures are all
+  HydroWASTE estimates): keep saying so. It is not linked from the Monitor yet.
+
 ## Verify a change
 ```bash
 npm run lint                         # ESLint (no Prettier on purpose: the code is hand-formatted/dense, a reformat would touch ~30% of src)

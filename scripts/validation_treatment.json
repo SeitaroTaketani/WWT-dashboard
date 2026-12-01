@@ -1,0 +1,101 @@
+{
+ "plants_in_source": 58502,
+ "plants_not_counted_by_status": {
+  "Closed": 1164,
+  "Projected": 193,
+  "Under Construction": 140,
+  "Proposed": 81,
+  "Non-Operational": 76,
+  "Decommissioned": 28
+ },
+ "plants_placed_by_source_country": 118,
+ "plants_in_no_economy": 8,
+ "plants_where_map_and_source_country_differ": 394,
+ "plants_counted": 56820,
+ "plants_by_level": [
+  773,
+  33691,
+  22348
+ ],
+ "world": {
+  "pop": 8160093531,
+  "served": 2193783654,
+  "share": 26.9,
+  "by": [
+   0.8,
+   17.2,
+   8.8
+  ],
+  "q": [
+   37,
+   23,
+   40
+  ]
+ },
+ "regions": {
+  "Africa": {
+   "share": 7.8,
+   "plants": 1536
+  },
+  "Americas": {
+   "share": 48.6,
+   "plants": 22810
+  },
+  "Asia": {
+   "share": 19.6,
+   "plants": 5229
+  },
+  "Europe": {
+   "share": 81.4,
+   "plants": 25688
+  },
+  "Oceania": {
+   "share": 43.4,
+   "plants": 1549
+  }
+ },
+ "ldc": {
+  "pop": 1187767945,
+  "served": 24474132,
+  "share": 2.1,
+  "plants": [
+   87,
+   76,
+   0
+  ],
+  "by": [
+   0.6,
+   1.4,
+   0.0
+  ],
+  "q": [
+   0,
+   0,
+   100
+  ],
+  "economies": 43,
+  "with_a_plant": 31
+ },
+ "economies_with_people": 233,
+ "economies_with_a_plant": 190,
+ "spot_share": {
+  "DZA": 36.1,
+  "ETH": 0.8,
+  "DEU": 100.0,
+  "USA": 72.3,
+  "IND": 7.5,
+  "BRA": 33.8,
+  "NGA": 1.2,
+  "CHN": 33.8
+ },
+ "cities": 11422,
+ "cities_in_no_economy": 49,
+ "cities_1m_without_a_plant_in_reach": 125,
+ "grid_cells": 1857834,
+ "bytes": {
+  "summary.json": 50630,
+  "plants.json": 1537829,
+  "cities.json": 539456,
+  "grid/*.bin": 16497638
+ }
+}

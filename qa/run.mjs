@@ -53,6 +53,7 @@ let code;
 try {
     await waitFor(url);
     code = await run(['qa/interact.mjs', url]);
+    code = (await run(['qa/treatment.mjs', url])) || code;     // the treatment page (treatment.html)
 } finally {
     server.kill();
 }

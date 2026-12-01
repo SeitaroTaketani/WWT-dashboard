@@ -39,6 +39,13 @@ npm run data      # python scripts/process_wwt.py -> public/data/*.json + script
 Re-running on the committed inputs reproduces the committed outputs byte for byte. To refresh the trade data, export a new
 UN Comtrade country report and run `python scripts/extract_comtrade.py <Country_Report.csv>` first.
 
+The second page, "Where wastewater is treated" (`treatment.html`), has its own step (after `npm run data`, whose
+`countries.json` it reads):
+
+```bash
+npm run data:treatment   # python scripts/process_treatment.py -> public/data/treatment/ + scripts/validation_treatment.json
+```
+
 ## Layout
 
 | Path | Purpose |
@@ -62,13 +69,18 @@ UN Comtrade country report and run `python scripts/extract_comtrade.py <Country_
 | `src/csv.js`, `src/deepLink.js`, `src/methodology.js`, `src/snapshot.js` | CSV export, shareable URL hash, methodology modal, PNG export (the explorer's map, or a story chapter's map with its headline) |
 | `public/data/download/wwt-dashboard-data.zip` | Data package (Export → Data package): every economy and MFN rate by HS code, with a data dictionary; written by the pipeline |
 | `public/og-image.png`, `qa/og-image.mjs` | Link-preview image (the story cover at 1200×630) and the script that makes it |
+| `treatment.html`, `src/treatment/` | Second page, "Where wastewater is treated": `main.js` (data, address, profile, tooltip), `scene.js` (Three.js: population columns, plants, city labels, camera), `strip.js` (every economy on one line); styles in `src/styles/treatment.less` |
+| `scripts/process_treatment.py` | Its data: plants and cities placed on the UN map, people served by economy / region / world, the population grids (`public/data/treatment/`) |
+| `scripts/extract_hydrowaste.py`, `extract_ucdb.py`, `extract_ghspop.py` | Reduce HydroWASTE, the GHS Urban Centre Database and GHS-POP to `data/raw/` (see its README) |
 | `qa/` | Playwright checks against a running preview server (see below) |
 | `docs/` | [`METHODOLOGY.md`](docs/METHODOLOGY.md), screenshots, and `archive/` (the original plan, build log and hand-off report) |
 
 ## QA
 
 The QA scripts drive a real browser (Chromium with software GL). `npm test` builds, serves `dist/` on a free port, runs
-`qa/interact.mjs` (~40 checks, including "JS totals = pipeline totals"; fails on any console error) and stops the server.
+`qa/interact.mjs` (~40 checks, including "JS totals = pipeline totals"; fails on any console error), then `qa/treatment.mjs`
+(the treatment page: its figures against `scripts/validation_treatment.json`, the strip, the flat map, no console errors;
+`--shots` saves screenshots) and stops the server.
 
 To run the scripts individually against a preview server:
 
@@ -124,6 +136,17 @@ layer of UNCTAD's map data (special areas take the colour named by their colour 
 islands neutral), and the walls are built from the same layer. On a phone the figures and the stage bar scroll sideways,
 and a tab bar (Explore · Profile · Filters) opens the profile and the filters as sheets.
 UI chrome is navy and greys only, flat (2px corners, hairlines, no boxes or shadows except on what floats: menus, tooltip, dialog).
+
+**Where wastewater is treated (`treatment.html`).** A separate page on the same chrome: the world, a region (`#r=Africa`) or an economy
+(`#c=DZA`; `&v=flat` for the flat map). The map shows where people live (GHS-POP 2025: columns as high and as dark as the
+people per km²; an economy in a Lambert azimuthal equal-area projection centred on its people, the world and regions in Equal Earth),
+the wastewater treatment plants on record (HydroWASTE: dots, size = people served, colour = level of treatment) and the largest
+cities (GHS-UCDB; an ochre ring = no plant on record within reach). The profile (left) gives the share of people served by a
+recorded plant, the levels of treatment as bars whose ticks filter the dots, then by region / the economies with most people not
+served / the largest cities, and for an economy its safe-water share and MFN tariff with a link to the Monitor. The strip (bottom)
+puts every economy on one line by that share, dots coloured by the MFN tariff against the median economy (the Monitor's colours),
+and opens an economy on a click. The share is a floor: plants missing from the records are not counted, and in the least developed
+countries every figure of people served is HydroWASTE's estimate (said on the page). It names economies, as the explorer does.
 
 ## Tuning the look
 

@@ -16,4 +16,17 @@ Re-running the pipeline on these files reproduces the committed outputs byte for
 Also read by the pipeline (and by the app): `public/data/country_classification.json` (UNCTAD regions and
 development status) and `public/assets/worldmap-economies-4326.topo.json` (UN map).
 
+## The treatment page (`treatment.html`)
+
+`npm run data:treatment` (`python scripts/process_treatment.py`) reads the files below, `public/data/countries.json`
+(written by `npm run data`, so run that first) and the UN map. Outputs go to `public/data/treatment/` and
+`scripts/validation_treatment.json`; re-running reproduces them byte for byte. The extract scripts need `tifffile`,
+`imagecodecs` and `scipy` (only to rebuild these files from the downloads, not for `npm run data:treatment`).
+
+| File | Content | Notes |
+|---|---|---|
+| `hydrowaste_v10.csv.gz` | HydroWASTE v1.0: 58,502 wastewater treatment plants (location, status, people served, level of treatment, quality flags), December 2021 | Ehalt Macedo et al. (2022), *ESSD* 14, 559–577, doi:10.5194/essd-14-559-2022; [figshare](https://figshare.com/articles/dataset/HydroWASTE_version_1_0/14847786) `HydroWASTE_v10.zip` (CC BY 4.0, downloaded 2026-11-25). Columns reduced with `python scripts/extract_hydrowaste.py <HydroWASTE_v10.csv>` |
+| `ghs_ucdb_2025.csv` | GHS Urban Centre Database 2025 (R2024A V1.2): 11,422 urban centres, name, country, centroid, area, population 2025, capital | European Commission JRC, doi:10.2905/1a338be6-7eaf-480c-9664-3a8ade88cbcd (CC BY 4.0); theme "general characteristics" (`GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A_V1_2.zip`, downloaded 2026-11-25). Reduced with `python scripts/extract_ucdb.py <…GLOBE_R2024A.gpkg>`; the centroids are World Mollweide metres in the source and are converted to lon/lat |
+| `ghs_pop_2025_grids.npz` | GHS-POP 2025 (R2023A, 30 arc-seconds): one population grid per economy of the UN map (cells as small as keep ≤ 16,000 populated cells) and a world grid of 0.25° | European Commission JRC, [GHS-POP](https://human-settlement.emergency.copernicus.eu/ghs_pop2023.php) `GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.zip` (CC BY 4.0, ~480 MB, downloaded 2026-11-25). Reduced with `python scripts/extract_ghspop.py <…_V1_0.tif>`: economies rasterised from the UN map's `economies-color` layer (areas of no economy stay neutral; coastal cells join the nearest economy within ~9 km) |
+
 Setup: `pip install -r requirements.txt`.

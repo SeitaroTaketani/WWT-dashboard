@@ -25,6 +25,7 @@ export default defineConfig({
         outDir: 'dist',
         emptyOutDir: true,
         chunkSizeWarningLimit: 700,
-        rollupOptions: { output: { manualChunks: vendorChunk } },
+        // two pages: the Monitor (index.html) and "Where wastewater is treated" (treatment.html)
+        rollupOptions: { input: { main: 'index.html', treatment: 'treatment.html' }, output: { manualChunks: vendorChunk } },
     },
 });

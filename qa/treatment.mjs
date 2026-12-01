@@ -1,0 +1,82 @@
+// Checks of "Where wastewater is treated" (treatment.html) against a running preview server, and its screenshots.
+// Usage: node qa/treatment.mjs [baseUrl] [--shots]      (npm test runs it after qa/interact.mjs)
+// Fails on any console error, or when the figures on the page differ from scripts/validation_treatment.json.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, BASE_URL, SHOTS_DIR } from './_browser.mjs';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const base = (args.find(a => !a.startsWith('--')) || BASE_URL).replace(/\/?$/, '/');
+const shots = args.includes('--shots');
+const V = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'validation_treatment.json'), 'utf8'));
+
+let failed = 0;
+// the page's format: one decimal below 10 %
+const fmt = (v) => (v < 10 && v > 0 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`);
+const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
+
+const browser = await launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', e => errors.push(String(e)));
+// the camera flies for 0.7 s after an address change within the page
+const ready = () => page.waitForSelector('#tp-loading.hidden', { state: 'attached', timeout: 60000 }).then(() => page.waitForTimeout(1200));
+const big = () => page.$eval('.tp-big b', el => el.textContent.trim());
+const shot = async (name) => { if (shots) await page.screenshot({ path: path.join(SHOTS_DIR, `treatment-${name}.png`) }); };
+if (shots) fs.mkdirSync(SHOTS_DIR, { recursive: true });
+
+// the world
+await page.goto(`${base}treatment.html`);
+await ready();
+check(await big() === fmt(V.world.share), `world share ${await big()} = validation ${V.world.share}%`);
+check(await page.$$eval('#tp-strip-svg circle.st-dot', d => d.length) === V.economies_with_people, 'strip: one dot per economy with people');
+check(await page.$$eval('.tp-city', d => d.length) > 10, 'world: city labels drawn');
+await shot('world');
+
+// a region
+await page.goto(`${base}treatment.html#r=Africa`);
+await ready();
+check(await big() === fmt(V.regions.Africa.share), `Africa share ${await big()} = validation ${V.regions.Africa.share}%`);
+await shot('africa');
+
+// an economy, then the same in the flat map
+for (const iso of ['DZA', 'ETH', 'DEU']) {
+    await page.goto(`${base}treatment.html#c=${iso}`);
+    await ready();
+    check(await big() === fmt(V.spot_share[iso]), `${iso} share ${await big()} = validation ${V.spot_share[iso]}%`);
+    check(await page.$('#tp-strip-svg .st-sel') !== null, `${iso}: ringed in the strip`);
+    const cols = await page.evaluate(() => window.__tpMap.columns?.count || 0);
+    check(cols > 500, `${iso}: ${cols} population columns drawn`);
+    await shot(iso.toLowerCase());
+}
+await page.click('[data-mode="flat"]');
+await page.waitForTimeout(900);
+check(page.url().includes('v=flat'), 'flat map written to the address');
+await shot('deu-flat');
+
+// pointing: a plant's tooltip, a click on the strip opens an economy
+await page.click('[data-mode="3d"]');
+await page.goto(`${base}treatment.html#c=ETH`);
+await ready();
+await page.click('.tp-cityrow');
+await page.waitForTimeout(1000);
+await shot('eth-city');
+await page.locator('#tp-strip-svg circle.st-dot').nth(5).click({ force: true });
+await page.waitForTimeout(800);
+check(/#c=[A-Z]{3}/.test(page.url()), `strip click opens an economy (${page.url().split('#')[1]})`);
+
+// phone
+const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+phone.on('pageerror', e => errors.push(String(e)));
+await phone.goto(`${base}treatment.html#c=NGA`);
+await phone.waitForSelector('#tp-loading.hidden', { state: 'attached', timeout: 60000 });
+await phone.waitForTimeout(600);
+if (shots) await phone.screenshot({ path: path.join(SHOTS_DIR, 'treatment-phone.png'), fullPage: true });
+
+check(!errors.length, `no console errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
+await browser.close();
+console.log(failed ? `${failed} check(s) failed` : 'all treatment checks passed');
+process.exit(failed ? 1 : 0);
