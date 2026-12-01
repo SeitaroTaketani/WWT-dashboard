@@ -71,7 +71,7 @@ npm run data:treatment   # python scripts/process_treatment.py -> public/data/tr
 | `public/og-image.png`, `qa/og-image.mjs` | Link-preview image (the story cover at 1200×630) and the script that makes it |
 | `treatment.html`, `src/treatment/` | Second page, "Where wastewater is treated": `main.js` (data, address, profile, tooltip), `scene.js` (Three.js: population columns, plants, city labels, camera), `strip.js` (every economy on one line); styles in `src/styles/treatment.less` |
 | `scripts/process_treatment.py` | Its data: plants and cities placed on the UN map, people served by economy / region / world, the population grids (`public/data/treatment/`) |
-| `scripts/extract_hydrowaste.py`, `extract_ucdb.py`, `extract_ghspop.py` | Reduce HydroWASTE, the GHS Urban Centre Database and GHS-POP to `data/raw/` (see its README) |
+| `scripts/extract_hydrowaste.py`, `extract_ucdb.py`, `extract_ghspop.py`, `extract_citycells.py` | Reduce HydroWASTE, the GHS Urban Centre Database and GHS-POP (per economy; 1 km around cities) to `data/raw/` (see its README) |
 | `qa/` | Playwright checks against a running preview server (see below) |
 | `docs/` | [`METHODOLOGY.md`](docs/METHODOLOGY.md), screenshots, and `archive/` (the original plan, build log and hand-off report) |
 
@@ -124,10 +124,15 @@ The stage bar holds the **views** (right: Map · Over time · Compare) and, on t
 
 | Lens | Question | Encoding | Options |
 |---|---|---|---|
-| Tariffs (default) | Where are tariffs high? | ground = MFN tariff; the 3D tool raises walls on the need ground | 3D / Top in the map tools |
+| Tariffs (default) | Where are tariffs high? | flat map: ground = MFN tariff; 3D walls: walls as high as the tariff on the need ground | Flat map / 3D walls on the stage bar; Top in the map tools (3D) |
 | Duties paid | Who pays, how much? | circles: size = duties, colour = duties per $100 imported | point at an economy: its suppliers |
 | Trade flows | Where does the equipment come from? | arcs supplier → importer, width = trade | into the highest-need / all economies; largest corridors / by region; with an economy: its suppliers / markets |
 | Safe water | Where is safe water lacking? | ground = share without safely managed drinking water | – |
+
+**3D walls** are framed for the stage (`VIEW3D.frames`: one stretch of the map for the world, each region and a portrait
+screen), kept clear of the legend where the window allows; the walls rise when switched on. With a region chosen only its walls
+stand, and a selected economy draws no arcs over them. A view the reader has panned or zoomed survives the switch; Reset frames
+the scope again.
 
 Views: **Over time** (`src/views/race.js`: a bar race of suppliers or buyers, of the highest-need or all economies, run by the time line;
 trade values only), **Compare** (`compare.js`: need × tariff bubbles, size = duties or imports, the high need · high tariff corner). Tariffs are MFN only: applied (AHS) rates stay in `public/data/tariffs.json`
@@ -140,13 +145,16 @@ UI chrome is navy and greys only, flat (2px corners, hairlines, no boxes or shad
 **Where wastewater is treated (`treatment.html`).** A separate page on the same chrome: the world, a region (`#r=Africa`) or an economy
 (`#c=DZA`; `&v=flat` for the flat map). The map shows where people live (GHS-POP 2025: columns as high and as dark as the
 people per km²; an economy in a Lambert azimuthal equal-area projection centred on its people, the world and regions in Equal Earth),
-the wastewater treatment plants on record (HydroWASTE: dots, size = people served, colour = level of treatment) and the largest
-cities (GHS-UCDB; an ochre ring = no plant on record within reach). The profile (left) gives the share of people served by a
-recorded plant, the levels of treatment as bars whose ticks filter the dots, then by region / the economies with most people not
-served / the largest cities, and for an economy its safe-water share and MFN tariff with a link to the Monitor. The strip (bottom)
-puts every economy on one line by that share, dots coloured by the MFN tariff against the median economy (the Monitor's colours),
-and opens an economy on a click. The share is a floor: plants missing from the records are not counted, and in the least developed
-countries every figure of people served is HydroWASTE's estimate (said on the page). It names economies, as the explorer does.
+the wastewater treatment plants on record (HydroWASTE: dots, size = people served, colour = level of treatment, yellow → red-orange)
+and the largest cities (GHS-UCDB; an ochre ring = no plant on record within reach). A click on a city (or zooming in near one) shows
+it in 1 km cells (`public/data/treatment/city/`, loaded on demand) over the economy's coarser cells, which fade. The profile (left)
+gives the share of people served by a recorded plant, the levels of treatment as bars whose ticks filter the dots, then by region /
+the economies with most people not served / the largest cities, and for an economy its safe-water share and MFN tariff with a link
+to the Monitor. The strip (bottom) puts every economy on one line by that share, red where the MFN tariff is above the median
+economy (the Monitor's red), grey where it is not (no blue: on this page blue is people), and opens an economy on a click. The map
+is framed in the space the panel, tools, legend and strip leave free. The share is a floor: plants missing from the records are not
+counted, and in the least developed countries every figure of people served is HydroWASTE's estimate (said on the page). It names
+economies, as the explorer does.
 
 ## Tuning the look
 
@@ -154,7 +162,7 @@ Everything visual that is likely to need adjustment is in `src/config.js`. Colou
 duties/trade = UN yellow (grey = zero / no data). Keep new encodings off those three hues.
 The 2D view (the default) keeps the ground as need only and puts the tariff on the importer circles (colour); 3D puts it on walls. The link records only the non-default view (`v=3d`).
 
-- `VIEW3D.elevationDeg` (default 52°), `topViewElevationDeg` (80°), `wallMaxHeight`, `defaultZoom`
+- `VIEW3D.elevationDeg` (default 52°), `topViewElevationDeg` (80°), `frames` (3D framing), `wallMaxHeight`, `defaultZoom` (flat map)
 - `CONFIG.tariff.colors / domain / cap` (wall colour ramp and height cap)
 - `CONFIG.need.colors / domain` (ground colour ramp)
 - `CONFIG.arcRate.colors` (circle and arc colour by effective duty rate)

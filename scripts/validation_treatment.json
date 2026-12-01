@@ -92,10 +92,15 @@
  "cities_in_no_economy": 49,
  "cities_1m_without_a_plant_in_reach": 125,
  "grid_cells": 1857834,
+ "city_windows": {
+  "cities": 1399,
+  "cells": 3141892
+ },
  "bytes": {
   "summary.json": 50630,
   "plants.json": 1537829,
-  "cities.json": 539456,
-  "grid/*.bin": 16497638
+  "cities.json": 566100,
+  "grid/*.bin": 16497638,
+  "city/*.bin": 18896120
  }
 }

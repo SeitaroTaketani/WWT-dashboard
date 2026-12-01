@@ -66,8 +66,9 @@ const WALL_FRAG = `
         float strength = 0.45 + 0.55 * clamp(vV / 8.0, 0.0, 1.0);
         float a = mix(uOpBottom, uOpTop, vTop) * vPresent * strength;
         if (uEdge > 0.5) { col = ramp(vV) * 0.72; a = vPresent * (0.55 + 0.45 * strength); }
-        // state: 0 normal · 1 hover · 2 focus · 3 dimmed
-        if (vState > 2.5) a *= 0.22;
+        // state: 0 normal · 1 hover · 2 focus · 3 dimmed · 4 hidden (outside the region in scope)
+        if (vState > 3.5) discard;
+        else if (vState > 2.5) a *= 0.22;
         else if (vState > 0.5) {
             // hover / focus: solid, slightly darker face and a near-black ridge
             a = uEdge > 0.5 ? 1.0 : max(a, 0.9);
@@ -161,6 +162,11 @@ export const Map3D = {
         c.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
         c.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
         c.addEventListener('change', () => this._clampTarget());
+        // `moved`: the reader has panned or zoomed since the last framing, so a change of mode keeps their view
+        const at = () => `${c.target.x}|${c.target.z}|${this.camera.zoom}`;
+        let from = null;
+        c.addEventListener('start', () => { from = at(); });
+        c.addEventListener('end', () => { if (at() !== from) this.moved = true; });
         this.controls = c;
     },
 
@@ -260,6 +266,30 @@ export const Map3D = {
             .add(new THREE.Vector3(-padLeftPx / 2 * unitsPerPx, 0, 0))
             .add(new THREE.Vector3(0, 0, padBottomPx / 2 * unitsPerPx / sinElev));
         this._flyTo(target, target.clone().add(off), zoom, animate, ms);
+    },
+
+    // Fit a real [west, south, east, north] box into the part of the map not covered by what lies on it (pad, px),
+    // with room above it for the walls; seen from the current elevation with north up. `align` says how the spare room
+    // is split: [share left of the box, share above it] (0.5 = centred).
+    frameBox([w, s, e, n], { top = 0, right = 0, bottom = 0, left = 0 } = {}, animate = true, [ax, ay] = [0.5, 0.5]) {
+        const edge = d3.range(13).flatMap((i) => {
+            const lon = w + (e - w) * i / 12, lat = s + (n - s) * i / 12;
+            return [[lon, s], [lon, n], [w, lat], [e, lat]];
+        }).map(p => unitProj(p));
+        const [x0, x1] = d3.extent(edge, p => p[0] * S), [z0, z1] = d3.extent(edge, p => p[1] * S);
+        const elev = this.viewElev();
+        const sin = Math.sin(elev * deg), cos = Math.cos(elev * deg);
+        const { width, height } = this.container.getBoundingClientRect();
+        const upp = (this.camera.right - this.camera.left) / width;          // scene units per px at zoom 1
+        const head = VIEW3D.wallMaxHeight * 0.6 * cos;                       // few walls at the northern edge are full height
+        const zoom = THREE.MathUtils.clamp(Math.min((width - left - right) * upp / (x1 - x0),
+            (height - top - bottom) * upp / ((z1 - z0) * sin + head)), this.controls.minZoom, this.controls.maxZoom);
+        const u = upp / zoom;                                                // scene units per px
+        const boxLeft = left + (width - left - right - (x1 - x0) / u) * ax;  // where the box's edges land on screen (px)
+        const boxTop = top + (height - top - bottom - ((z1 - z0) * sin + head) / u) * ay;
+        const target = new THREE.Vector3(x0 - (boxLeft - width / 2) * u, 0, z0 - ((boxTop - height / 2) * u + head) / sin);
+        const polar = (90 - elev) * deg;
+        this._flyTo(target, target.clone().add(new THREE.Vector3(0, 1500 * Math.cos(polar), 1500 * Math.sin(polar))), zoom, animate);
     },
 
     // Zoom at which the whole world fits a box of the given size (px) inside the map
@@ -631,6 +661,20 @@ export const Map3D = {
         this.invalidate();
         this.wallValues = values;
         if (!animate || prefersReducedMotion()) { this.wallUniforms.uT.value = 1; return; }
+        this._animateWalls(ms);
+    },
+
+    // The walls come up out of the ground (the reader switches to 3D); their values stay as they are
+    riseWalls(ms = 1200) {
+        if (prefersReducedMotion()) return;
+        const data = this.valTex.image.data;
+        for (let i = 0; i < this.isoList.length; i++) data[i * 4] = data[i * 4 + 1] < 0 ? -1 : 0;
+        this.valTex.needsUpdate = true;
+        this._animateWalls(ms);
+    },
+
+    _animateWalls(ms) {
+        this.invalidate();
         this.wallUniforms.uT.value = 0;
         if (this._wallAnim) this._wallAnim.stop();
         this._wallAnim = d3.timer((el) => {
@@ -641,7 +685,7 @@ export const Map3D = {
         });
     },
 
-    // 0 normal · 1 hover · 2 focus · 3 dimmed
+    // 0 normal · 1 hover · 2 focus · 3 dimmed · 4 hidden
     _applyWallStates() {
         const data = this.valTex.image.data;
         const dimOthers = !!this.focusIso;
@@ -650,7 +694,8 @@ export const Map3D = {
             const iso = this.isoList[i];
             let s = 0;
             if (dimOthers && iso !== this.focusIso && !related.has(iso)) s = 3;
-            if (STATE.region !== 'Global' && STATE.countries[iso]?.region !== STATE.region) s = 3;
+            // walls of other regions would stand in front of the one in scope: leave them out
+            if (STATE.region !== 'Global' && STATE.countries[iso]?.region !== STATE.region) s = 4;
             if (iso === this.focusIso) s = 2;
             if (iso === this.hoverIso) s = 1;
             data[i * 4 + 2] = s;

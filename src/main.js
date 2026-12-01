@@ -73,7 +73,7 @@ const App = {
         Map3D.setMode(STATE.view, false);
         this._syncControls();
         await this.update({ animate: false });
-        if (link.region && link.region !== 'Global') this._flyToRegion(link.region, false);
+        if (STATE.view === '3d' || STATE.region !== 'Global') this._flyToRegion(STATE.region, false);
         if (link.focus && STATE.countries[link.focus]) this.focusCountry(link.focus);
         // First visit: the story. A link with a view in its hash goes straight to the explorer.
         if (firstVisit) Story.open(storyAt ? +storyAt[1] : 0);
@@ -131,7 +131,7 @@ const App = {
         for (const l of LENSES) b.toggle(`lens-${l}`, STATE.lens === l);
         b.toggle('view-2d', STATE.view === '2d');
         b.toggle('has-focus', !!STATE.focusedIso);
-        $('view-3d').setAttribute('aria-pressed', String(STATE.view === '3d'));
+        on('.dim-btn', 'dim', STATE.view);
         $('mobile-filter-badge').textContent = (STATE.region !== 'Global') + (STATE.product !== 'all') || '';
     },
 
@@ -161,20 +161,23 @@ const App = {
             cam.zoom = Math.max(Map3D.controls.minZoom, Math.min(Map3D.controls.maxZoom, cam.zoom * k));
             cam.updateProjectionMatrix();
             Map3D.invalidate();
+            Map3D.moved = true;
         };
         $('view-zoom-in').addEventListener('click', () => zoomBy(1.35));
         $('view-zoom-out').addEventListener('click', () => zoomBy(1 / 1.35));
         $('view-reset').addEventListener('click', () => {
             Map3D.flat = false; $('view-flat').setAttribute('aria-pressed', 'false'); $('view-flat').textContent = 'Top';
-            if (STATE.region !== 'Global') this._flyToRegion(STATE.region, true);
-            else Map3D.resetView(true);
+            this._flyToRegion(STATE.region, true);
         });
-        $('view-3d').addEventListener('click', () => {
-            // walls belong to the Tariffs lens: turning them on from another lens switches to it
-            STATE.want3d = STATE.view !== '3d';
-            if (STATE.want3d) STATE.lens = 'tariffs';
-            this._setMode();
-            this.update({ walls: false });
+        bind('.dim-btn', (b) => this.setDim(b.dataset.dim));
+        // the 3D framing is measured in pixels: do it again when the window changes, unless the reader has moved the map
+        window.addEventListener('resize', () => {
+            cancelAnimationFrame(this._reframe);
+            this._reframe = requestAnimationFrame(() => {
+                if (Map3D.mode !== '3d' || Map3D.moved || STATE.focusedIso || Story.isOpen()) return;
+                Map3D.resize();
+                this._flyToRegion(STATE.region, false);
+            });
         });
         $('view-flat').addEventListener('click', () => {
             const flat = !Map3D.flat;
@@ -297,12 +300,23 @@ const App = {
         this.update({ walls: false });
     },
 
+    // Flat map or 3D walls (the Tariffs lens)
+    async setDim(dim) {
+        if (dim === STATE.view) return;
+        STATE.want3d = dim === '3d';
+        this._setMode();
+        await this.update({ walls: false });
+    },
+
     // 3D (walls) only in the Tariffs lens; every other lens is the flat map
     _setMode() {
         const view = STATE.lens === 'tariffs' && STATE.want3d ? '3d' : '2d';
         if (view === STATE.view) return;
         STATE.view = view;
         Map3D.setMode(view, true);
+        if (view === '3d') Map3D.riseWalls();
+        // each mode has its own framing, unless the reader has chosen a view (after the stage bar has taken its new height)
+        if (!Map3D.moved && !STATE.focusedIso) requestAnimationFrame(() => this._flyToRegion(STATE.region, true));
     },
 
     async _copyLink() {
@@ -318,10 +332,24 @@ const App = {
         this._linkTimer = setTimeout(() => { title.textContent = 'Copy link'; }, 2200);
     },
 
+    // The camera for what is in scope: a region, or the world ('Global')
     _flyToRegion(region, animate) {
+        Map3D.moved = false;
+        if (Map3D.mode === '3d') { this._frame3d(region, animate); return; }
         const r = RegionConfig.regions[region] || RegionConfig.regions.Global;
         if (region === 'Global') Map3D.resetView(animate);
         else Map3D.focusLonLat(r.center[0], r.center[1], r.scale * Map3D.mobileZoomFactor(), animate);
+    },
+
+    // 3D: the scope's stretch of the map (VIEW3D.frames) between the stage bar, the map tools and the bottom edge
+    _frame3d(region, animate) {
+        const map = $('map-container').getBoundingClientRect();
+        const key = region === 'Global' && map.width < map.height ? 'narrow' : region;
+        const bar = document.querySelector('.stage-top').getBoundingClientRect().bottom - map.top;
+        const phone = this._phone();
+        // on a desktop the spare room goes below and to the left, where the legend and the wall ruler lie
+        Map3D.frameBox(VIEW3D.frames[key] || VIEW3D.frames.Global,
+            { top: Math.max(0, bar - 24), right: 40, bottom: phone ? 40 : 24 }, animate, phone ? [0.5, 0.5] : [0.8, 0.1]);
     },
 
     _scopeLabel() {
@@ -421,8 +449,7 @@ const App = {
         STATE.view = STATE.lens === 'tariffs' && STATE.want3d ? '3d' : '2d';
         Map3D.setMode(STATE.view, false);
         await this.update({ animate: true });
-        if (STATE.region !== 'Global') this._flyToRegion(STATE.region, true);
-        else Map3D.resetView(true);
+        this._flyToRegion(STATE.region, true);
         if (STATE.focusedIso) this.focusCountry(STATE.focusedIso);
         DeepLink.write();
         $('story-btn').focus({ preventScroll: true });

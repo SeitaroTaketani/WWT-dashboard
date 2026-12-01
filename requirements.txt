@@ -4,5 +4,6 @@ pandas>=2.2
 numpy>=1.26
 shapely>=2.0
 pycountry==26.2.16
-# Only to rebuild data/raw/ghs_pop_2025_grids.npz from the GHS-POP download (scripts/extract_ghspop.py), not for npm run data:
+# Only to rebuild data/raw/ghs_pop_2025_*.npz from the GHS-POP download (scripts/extract_ghspop.py, extract_citycells.py),
+# not for npm run data:
 # tifffile, imagecodecs (the file is a tiled LZW BigTIFF), Pillow, scipy

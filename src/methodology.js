@@ -7,7 +7,7 @@ export const METHODOLOGY_HTML = `
     the <strong>tariff</strong> in UN red above and UN blue below the median economy, <strong>duties and trade</strong> in UN yellow to brown. The map has four lenses,
     each answering one question with one encoding:</p>
     <dl class="method-dl">
-        <dt>Tariffs</dt><dd>Each economy coloured by its simple-average MFN tariff on the selected goods. The <strong>3D</strong> tool raises walls as high as the tariff along each border, on the need ground.</dd>
+        <dt>Tariffs</dt><dd>Each economy coloured by its simple-average MFN tariff on the selected goods. <strong>3D walls</strong> raise a wall as high as the tariff along each border, on the need ground; with a region chosen, only its walls stand.</dd>
         <dt>Duties paid</dt><dd>One circle per importer: <strong>size</strong> = estimated duties paid this year, <strong>colour</strong> = duties on every $100 it imported. Pointing at an economy draws its largest supplier corridors.</dd>
         <dt>Trade flows</dt><dd>Arcs from supplier to importer: the 15 largest corridors into the highest-need economies, the 40 largest into all economies, or each supplier's trade with an importing region. With an economy selected: its suppliers or its markets.</dd>
         <dt>Safe water</dt><dd>The share of the population without safely managed drinking water. Hatched: no WHO/UNICEF estimate.</dd>

@@ -31,15 +31,21 @@ const densityColor = d3.scaleThreshold().domain(DENSITY.domain).range(DENSITY.co
 export const LEVEL_COLORS = ['#f9d65c', '#f39200', '#d9480f'];
 // Dot diameter (CSS px) by people served, per kind of view: [smallest, added at the cap], cap. `f` shrinks the dots of an
 // economy with many plants (plantScale), so its people stay visible between them.
-export const PLANT_SIZE = { world: [1.2, 5.5], region: [2.2, 9], economy: [4.5, 17], cap: 2e6 };
+export const PLANT_SIZE = { world: [1.4, 4.6], region: [2.2, 9], economy: [4.5, 17], cap: 2e6 };
+// Dots drawn many at once (the world, a region) are a little transparent, so the columns show through where plants are dense
+const PLANT_ALPHA = { world: 0.7, region: 0.85, economy: 1 };
+// The white rim (CSS px): none on the smallest dots (it would turn them white), up to 1 px
+const plantRim = (d) => Math.min(1, Math.max(0, (d - 2.5) * 0.4));
+export const plantOuter = (pop, kind, f = 1) => { const d = plantDiameter(pop, kind, f); return d + 2 * plantRim(d); };
 // Tallest column, as a share of the view's span (sqrt of the density, capped): low enough that columns do not hide one another
-const H_MAX = { world: 0.055, region: 0.06, economy: 0.1 };
+const H_MAX = { world: 0.055, region: 0.06, economy: 0.09 };
 const GAP = { '3d': 0.84, flat: 0.96 };       // column width as a share of its cell
 export const plantDiameter = (pop, kind, f = 1) => {
     const [a, b] = PLANT_SIZE[kind];
     return f * (a + b * Math.sqrt(Math.min(pop, PLANT_SIZE.cap) / PLANT_SIZE.cap));
 };
 export const plantScale = (n) => Math.max(0.42, Math.min(1, Math.sqrt(150 / Math.max(n, 1))));
+const COLUMN_FADE_TO = new THREE.Color('#f3f1ee');     // the ground the economy's columns fade to under a city's cells
 
 // The TopoJSON was built for planar rendering; d3-geo is spherical (see map3d.js rewind)
 function rewind(f) {
@@ -54,8 +60,12 @@ function rewind(f) {
 export function decodeGrid(buf) {
     const dv = new DataView(buf);
     const n = dv.getUint32(24, true), flags = dv.getUint32(28, true);
+    const head = { lon0: dv.getFloat64(0, true), lat0: dv.getFloat64(8, true), step: dv.getFloat64(16, true), n };
+    if (flags & 2) {          // a city's window (data/treatment/city/): people first, then byte-sized columns and rows
+        return { ...head, pop: new Float32Array(buf, 32, n), col: new Uint8Array(buf, 32 + 4 * n, n), row: new Uint8Array(buf, 32 + 5 * n, n), eco: null };
+    }
     return {
-        lon0: dv.getFloat64(0, true), lat0: dv.getFloat64(8, true), step: dv.getFloat64(16, true), n,
+        ...head,
         col: new Uint16Array(buf, 32, n), row: new Uint16Array(buf, 32 + 2 * n, n), pop: new Float32Array(buf, 32 + 4 * n, n),
         eco: flags & 1 ? new Uint16Array(buf, 32 + 8 * n, n) : null,      // economy index (plants.json isos), 65535 = none
     };
@@ -89,9 +99,11 @@ function cellsOf(g) {
 }
 
 // Columns: the top in the legend's colour, the sides shaded as if lit from the north-west and darker near the ground, so
-// heights read without lights (colours are linear here; the last line converts them for the screen)
+// heights read without lights (colours are linear here; the last line converts them for the screen). uFade pales them
+// towards the ground (the economy's cells around a city drawn in 1 km cells).
 function columnMaterial() {
     return new THREE.ShaderMaterial({
+        uniforms: { uFade: { value: 0 }, uBg: { value: COLUMN_FADE_TO } },
         vertexShader: `
             varying vec3 vColor;
             varying float vShade;
@@ -102,10 +114,12 @@ function columnMaterial() {
                 gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
             }`,
         fragmentShader: `
+            uniform float uFade;
+            uniform vec3 uBg;
             varying vec3 vColor;
             varying float vShade;
             void main() {
-                gl_FragColor = vec4(vColor * vShade, 1.0);
+                gl_FragColor = vec4(mix(vColor * vShade, uBg, uFade), 1.0);
                 #include <colorspace_fragment>
             }`,
     });
@@ -148,7 +162,7 @@ export class TreatmentMap {
         Object.assign(this.controls, { enableDamping: false, screenSpacePanning: false, zoomToCursor: true, rotateSpeed: 0.5 });
         this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
         this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-        this.controls.addEventListener('change', () => this.invalidate());
+        this.controls.addEventListener('change', () => { this.invalidate(); this._nearSoon(); });
 
         this.groundMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
         this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.groundMat);
@@ -181,6 +195,7 @@ export class TreatmentMap {
     show(view, { animate = false } = {}) {
         const sameProj = this.view && view.kind !== 'economy' && this.view.kind !== 'economy';
         this.view = view;
+        this.clearDetail();
         this._project(view);
         this._drawGround();
         this._buildColumns();
@@ -381,17 +396,27 @@ export class TreatmentMap {
         this._applyMode(false);
     }
 
-    _applyMode(fit = true) {
-        if (this.columns) {
-            const m = new THREE.Matrix4(), flat = this.mode === 'flat', gap = GAP[this.mode];
-            for (let j = 0; j < this.cellIndex.length; j++) {
-                const [x, z, w, d] = this.cellDims.subarray(j * 4, j * 4 + 4);
-                m.makeScale(w * gap, flat ? this.span * 0.0004 : this.cellHeights[j], d * gap).setPosition(x, 0, z);
-                this.columns.setMatrixAt(j, m);
-            }
-            this.columns.instanceMatrix.needsUpdate = true;
-            this.columns.computeBoundingSphere();
+    // Instance matrices of a set of columns: [x, z, w, d] per cell, its height; `hide` (a mask) puts a column away
+    _place(mesh, dims, heights, flatH, hide = null) {
+        const m = new THREE.Matrix4(), flat = this.mode === 'flat', gap = GAP[this.mode];
+        for (let j = 0; j < heights.length; j++) {
+            const [x, z, w, d] = dims.subarray(j * 4, j * 4 + 4);
+            if (hide?.[j]) m.makeScale(0, 0, 0).setPosition(x, 0, z);
+            else m.makeScale(w * gap, flat ? flatH : heights[j], d * gap).setPosition(x, 0, z);
+            mesh.setMatrixAt(j, m);
         }
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere();
+    }
+
+    _placeColumns() {
+        if (this.columns) this._place(this.columns, this.cellDims, this.cellHeights, this.span * 0.0004, this.detail?.on ? this.detail.under : null);
+        const D = this.detail;
+        if (D) this._place(D.mesh, D.dims, D.heights, D.span * 0.0004);
+    }
+
+    _applyMode(fit = true) {
+        this._placeColumns();
         this.controls.minPolarAngle = 0;
         this.controls.maxPolarAngle = this.mode === 'flat' ? 0.0001 : 62 * deg;
         if (fit) this.fit(true);
@@ -433,31 +458,34 @@ export class TreatmentMap {
         geo.setAttribute('aOn', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
         if (!this.plantMat) {
             this.plantMat = new THREE.ShaderMaterial({
-                uniforms: { uScale: { value: 1 } },
-                // the dot plus a white rim of one CSS pixel (the same rim at every size, so small dots stay coloured)
+                // the dot plus a white rim (plantRim: none on the smallest dots, which it would turn white, up to 1 px)
+                uniforms: { uScale: { value: 1 }, uAlpha: { value: 1 } },
                 vertexShader: `
                     attribute float aSize; attribute vec3 aColor; attribute float aOn;
-                    uniform float uScale; varying vec3 vColor; varying float vSize;
+                    uniform float uScale; varying vec3 vColor; varying float vSize; varying float vRim;
                     void main() {
                         vColor = aColor;
                         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-                        vSize = aOn > 0.5 ? (aSize + 2.0) * uScale : 0.0;
+                        float rim = clamp((aSize - 2.5) * 0.4, 0.0, 1.0);
+                        vRim = rim * uScale;
+                        vSize = aOn > 0.5 ? (aSize + 2.0 * rim) * uScale : 0.0;
                         gl_PointSize = vSize;
                     }`,
                 fragmentShader: `
-                    uniform float uScale; varying vec3 vColor; varying float vSize;
+                    uniform float uAlpha; varying vec3 vColor; varying float vSize; varying float vRim;
                     void main() {
                         float R = vSize * 0.5, d = length(gl_PointCoord - 0.5) * vSize, aa = 0.8;
                         float alpha = 1.0 - smoothstep(R - aa, R, d);
                         if (alpha <= 0.0) discard;
-                        float rim = smoothstep(R - uScale - aa, R - uScale, d);
-                        gl_FragColor = vec4(mix(vColor, vec3(1.0), rim), alpha);
+                        float rim = vRim > 0.0 ? smoothstep(R - vRim - aa, R - vRim, d) : 0.0;
+                        gl_FragColor = vec4(mix(vColor, vec3(1.0), rim), alpha * uAlpha);
                         #include <colorspace_fragment>
                     }`,
                 transparent: true, depthTest: false, depthWrite: false,
             });
         }
         this.plantMat.uniforms.uScale.value = this.renderer.getPixelRatio();
+        this.plantMat.uniforms.uAlpha.value = PLANT_ALPHA[kind];
         this.plantPts = new THREE.Points(geo, this.plantMat);
         this.plantPts.renderOrder = 10;
         this.plantPts.frustumCulled = false;
@@ -536,8 +564,10 @@ export class TreatmentMap {
     }
 
     _pose(target, zoom) {
-        // closer in, the camera looks more from above (tilted columns of coarse cells hide one another)
-        const closer = this.fitZoom ? THREE.MathUtils.clamp(Math.log2(zoom / this.fitZoom) / 2, 0, 1) : 0;
+        // closer in, the camera looks more from above (tilted columns of coarse cells hide one another); a city in 1 km
+        // cells is seen at the same tilt as the whole place
+        const D = this.detail, ref = D && zoom >= D.minZoom ? D.zoom : this.fitZoom;
+        const closer = ref ? THREE.MathUtils.clamp(Math.log2(zoom / ref) / 2, 0, 1) : 0;
         const polar = this.mode === 'flat' ? 0.0001 : (42 - 24 * closer) * deg;
         const dist = 4000;
         return {
@@ -547,10 +577,11 @@ export class TreatmentMap {
         };
     }
 
-    // Frame a rectangle of the ground (scene x0, z0, x1, z1) in the part of the map the panel and the strip leave free
-    frameRect(rect, animate = false, whole = false) {
+    // Frame a rectangle of the ground (scene x0, z0, x1, z1) in the part of the map the panel and the strip leave free.
+    // whole: the place in full (sets the zoom the columns and limits refer to); move: false only measures. Returns the zoom.
+    frameRect(rect, { animate = false, whole = false, move = true } = {}) {
         const W = this.el.clientWidth, H = this.el.clientHeight;
-        if (!W || !H) return;
+        if (!W || !H) return null;
         const [x0, z0, x1, z1] = rect;
         const ctr = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
         const cam = this.camera.clone();
@@ -585,17 +616,19 @@ export class TreatmentMap {
         this.raycaster.ray.intersectPlane(this.plane, qb);
         const target = ctr.clone().add(qb.sub(q));
         const end = this._pose(target, zoom);
+        if (!move) return zoom;
         if (whole) {          // the whole place: the zoom the columns' height and the zoom limits refer to
             this.fitZoom = zoom;
             this.controls.minZoom = zoom * 0.45;
-            this.controls.maxZoom = zoom * (this.view?.kind === 'economy' ? 60 : 40);
+            this.controls.maxZoom = zoom * (this.view?.kind === 'economy' ? 80 : 40);
         }
         this._moveTo(end, animate);
+        return zoom;
     }
 
     fit(animate = false) {
         const [x0, y0, x1, y1] = this.focus;
-        this.frameRect([x0, y0, x1, y1], animate, true);
+        this.frameRect([x0, y0, x1, y1], { animate, whole: true });
     }
 
     // Fly to real lon/lat at `k` times the fitted zoom
@@ -603,7 +636,85 @@ export class TreatmentMap {
         const p = this.proj([toMap(lon), lat]);
         if (!p) return;
         const r = this.span / (2 * k);
-        this.frameRect([p[0] - r, p[1] - r, p[0] + r, p[1] + r], true);
+        this.frameRect([p[0] - r, p[1] - r, p[0] + r, p[1] + r], { animate: true });
+    }
+
+    // ── A city in 1 km cells (data/treatment/city/), over the economy's coarser cells ─────────────────────────
+    // Shown while the camera is close (the economy's cells under it put away); zoomed out, the coarse cells come back.
+    // frame: fly to the city's window (a click on the city); otherwise the camera stays (zoomed in by hand). key: the city.
+    setDetail(grid, { frame = true, key = null } = {}) {
+        if (this.view?.kind !== 'economy' || !grid?.n) return;
+        if (this.detail && key != null && this.detail.key === key) {
+            if (frame) this.frameRect(this.detail.rect, { animate: true });
+            return;
+        }
+        this.clearDetail();
+        const c = cellsOf(grid), n = grid.n, half = grid.step / 2;
+        const dims = new Float32Array(n * 4), heights = new Float32Array(n);
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (let i = 0; i < n; i++) {
+            const o = this.proj([c.lon[i], c.lat[i]]);
+            const a = this.proj([c.lon[i] - half, c.lat[i]]), b = this.proj([c.lon[i] + half, c.lat[i]]);
+            const s = this.proj([c.lon[i], c.lat[i] - half]), t = this.proj([c.lon[i], c.lat[i] + half]);
+            if (!o || !a || !b || !s || !t) continue;
+            const w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.hypot(t[0] - s[0], t[1] - s[1]);
+            dims.set([o[0], o[1], w, d], i * 4);
+            x0 = Math.min(x0, o[0] - w / 2); x1 = Math.max(x1, o[0] + w / 2);
+            z0 = Math.min(z0, o[1] - d / 2); z1 = Math.max(z1, o[1] + d / 2);
+        }
+        if (!isFinite(x0)) return;
+        const span = Math.max(x1 - x0, z1 - z0);
+        const sorted = Array.from(c.dens).sort((p, q) => p - q);
+        const cap = Math.max(1000, sorted[Math.floor(n * 0.995)] || 1000);
+        for (let i = 0; i < n; i++) heights[i] = Math.max(span * 0.0006, span * 0.14 * Math.sqrt(Math.min(c.dens[i], cap) / cap));
+        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), columnMaterial(), n);
+        const col = new THREE.Color();
+        for (let i = 0; i < n; i++) mesh.setColorAt(i, col.set(densityColor(c.dens[i])));
+        mesh.instanceColor.needsUpdate = true;
+        mesh.visible = false;
+        // the economy's cells whose centre lies in the window
+        const under = new Uint8Array(this.cellIndex?.length || 0);
+        for (let j = 0; j < under.length; j++) {
+            const x = this.cellDims[j * 4], z = this.cellDims[j * 4 + 1];
+            under[j] = x >= x0 && x <= x1 && z >= z0 && z <= z1 ? 1 : 0;
+        }
+        const pad = span * 0.12;
+        const framed = [x0 - pad, z0 - pad, x1 + pad, z1 + pad];
+        const zoom = this.frameRect(framed, { move: false }) || this.camera.zoom;
+        this.detail = {
+            key, grid, cells: c, dims, heights, mesh, rect: framed, span, under, zoom, on: false, t0: 0,
+            minZoom: Math.max((this.fitZoom || 0) * 2, zoom * 0.35),
+        };
+        this._place(mesh, dims, heights, span * 0.0004);
+        this.scene.add(mesh);
+        if (frame) this.frameRect(framed, { animate: true });
+        this.invalidate();
+    }
+
+    clearDetail() {
+        const D = this.detail;
+        if (!D) return;
+        this.scene.remove(D.mesh);
+        D.mesh.geometry.dispose();
+        D.mesh.material.dispose();
+        this.detail = null;
+        if (D.on) {
+            if (this.columns) this.columns.material.uniforms.uFade.value = 0;
+            this._placeColumns();
+        }
+        this.invalidate();
+    }
+
+    // zoomed in by hand on an economy: ask for the 1 km cells of the city nearest the centre (main.js decides)
+    _nearSoon() {
+        clearTimeout(this._nearT);
+        this._nearT = setTimeout(() => {
+            if (this.view?.kind !== 'economy' || !this.fitZoom || this.camera.zoom < 2.5 * this.fitZoom) return;
+            const t = this.controls.target, r = this.detail?.rect;
+            if (r && t.x >= r[0] && t.x <= r[2] && t.z >= r[1] && t.z <= r[3]) return;
+            const ll = this.proj.invert([t.x, t.z]);
+            if (ll && isFinite(ll[0])) this.handlers.onNear?.(((ll[0] + OFF + 540) % 360) - 180, ll[1]);
+        }, 250);
     }
 
     zoomBy(f) {
@@ -636,6 +747,23 @@ export class TreatmentMap {
     _render() {
         // zoomed in, the columns shrink so they keep about the height they had on the whole place (no wall of blue)
         if (this.columns) this.columns.scale.y = this.grow * (this.fitZoom ? Math.min(1, Math.pow(this.fitZoom / this.camera.zoom, 1.5)) : 1);
+        // a city's 1 km cells: shown when close enough, rising the first time (then the same height rule)
+        const D = this.detail;
+        if (D) {
+            const on = this.camera.zoom >= D.minZoom;
+            if (on !== D.on) {
+                D.on = on;
+                D.mesh.visible = on;
+                if (this.columns) this.columns.material.uniforms.uFade.value = on ? 0.78 : 0;
+                this._placeColumns();
+                if (on && !D.t0) D.t0 = performance.now();
+            }
+            if (on) {
+                const t = prefersReducedMotion() || this.mode === 'flat' ? 1 : Math.min(1, (performance.now() - D.t0) / 650);
+                D.mesh.scale.y = (1 - Math.pow(1 - t, 3)) * Math.min(1, Math.pow(D.zoom / this.camera.zoom, 1.5));
+                if (t < 1) this.invalidate();
+            }
+        }
         this.renderer.render(this.scene, this.camera);
         this.labels.render(this.scene, this.camera);
         this._declutter();
@@ -679,16 +807,22 @@ export class TreatmentMap {
             if (best >= 0) return { type: 'plant', i: this.plantIdx[best] };
         }
         this.raycaster.setFromCamera(ndc, this.camera);
-        if (this.columns && this.mode !== 'flat') {
-            const hit = this.raycaster.intersectObject(this.columns, false)[0];
+        const D = this.detail?.on ? this.detail : null;
+        if (this.mode !== 'flat') {
+            const dh = D && this.raycaster.intersectObject(D.mesh, false)[0];
+            if (dh) return { type: 'cell', ...this._detailInfo(dh.instanceId) };
+            const hit = this.columns && this.raycaster.intersectObject(this.columns, false)[0];
             if (hit) return { type: 'cell', ...this._cellInfo(hit.instanceId) };
         }
         const q = new THREE.Vector3();
         if (!this.raycaster.ray.intersectPlane(this.plane, q)) return null;
-        if (this.columns && this.mode === 'flat') {
-            for (let j = 0; j < this.cellIndex.length; j++) {
-                const [x, z, w, d] = this.cellDims.subarray(j * 4, j * 4 + 4);
-                if (Math.abs(q.x - x) <= w / 2 && Math.abs(q.z - z) <= d / 2) return { type: 'cell', ...this._cellInfo(j) };
+        if (this.mode === 'flat') {
+            const inCell = (dims, j) => Math.abs(q.x - dims[j * 4]) <= dims[j * 4 + 2] / 2 && Math.abs(q.z - dims[j * 4 + 1]) <= dims[j * 4 + 3] / 2;
+            if (D) for (let j = 0; j < D.heights.length; j++) if (inCell(D.dims, j)) return { type: 'cell', ...this._detailInfo(j) };
+            if (this.columns) {
+                for (let j = 0; j < this.cellIndex.length; j++) {
+                    if (!D?.under[j] && inCell(this.cellDims, j)) return { type: 'cell', ...this._cellInfo(j) };
+                }
             }
         }
         const ll = this.proj.invert([q.x, q.z]);
@@ -701,5 +835,10 @@ export class TreatmentMap {
     _cellInfo(j) {
         const i = this.cellIndex[j], g = this.view.grid;
         return { pop: g.pop[i], dens: this.cells.dens[i], km: g.step * 111.32 };
+    }
+
+    _detailInfo(i) {
+        const D = this.detail;
+        return { pop: D.grid.pop[i], dens: D.cells.dens[i], km: D.grid.step * 111.32 };
     }
 }

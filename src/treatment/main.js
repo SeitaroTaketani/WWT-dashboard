@@ -10,7 +10,7 @@ import '../styles/treatment.less';
 import * as d3 from 'd3';
 import { STATE, TARIFF_SCALE, fmtPct } from '../config.js';
 import { initSearch } from '../search.js';
-import { TreatmentMap, decodeGrid, coarsen, DENSITY, LEVEL_COLORS, plantDiameter } from './scene.js';
+import { TreatmentMap, decodeGrid, coarsen, DENSITY, LEVEL_COLORS, plantOuter } from './scene.js';
 import { Strip } from './strip.js';
 
 const REGIONS = ['Africa', 'Americas', 'Asia', 'Europe', 'Oceania'];
@@ -95,6 +95,41 @@ async function gridOf(iso) {
         grids.set(iso, e?.grid ? await fetch(`data/treatment/grid/${iso}.bin`).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => b && decodeGrid(b)) : null);
     }
     return grids.get(iso);
+}
+
+// A city's 1 km cells (cities.json column g names the file; 0 = none: the economy is drawn in 1 km cells already, or
+// the city is not among those cut by scripts/extract_citycells.py)
+const cityGrids = new Map();
+function cityGrid(i) {
+    const g = D.cities.g?.[i];
+    if (!g) return Promise.resolve(null);
+    if (!cityGrids.has(g)) {
+        cityGrids.set(g, fetch(`data/treatment/city/${g}.bin`).then(r => (r.ok ? r.arrayBuffer() : null))
+            .then(b => b && decodeGrid(b)).catch(() => null));
+    }
+    return cityGrids.get(g);
+}
+const inView = (i) => S.kind === 'economy' && D.plants.isos[D.cities.e[i]] === S.iso;
+
+// A click on a city of the economy in view: fly to it, in 1 km cells where there are some
+async function openCity(i) {
+    const grid = await cityGrid(i);
+    if (!inView(i)) return;                // the reader moved on meanwhile
+    if (grid) map.setDetail(grid, { frame: true, key: i });
+    else map.flyTo(D.cities.lon[i], D.cities.lat[i], 5);
+}
+
+// Zoomed in by hand: the 1 km cells of the nearest city within 40 km of the map's centre
+function nearCity(lon, lat) {
+    if (S.kind !== 'economy') return;
+    const C = D.cities, idx = D.plants.isos.indexOf(S.iso), kx = 111.32 * Math.cos(lat * Math.PI / 180);
+    let best = -1, bd = 40;
+    for (let i = 0; i < C.name.length; i++) {
+        if (C.e[i] !== idx || !C.g?.[i]) continue;
+        const d = Math.hypot((C.lon[i] - lon) * kx, (C.lat[i] - lat) * 110.57);
+        if (d < bd) { bd = d; best = i; }
+    }
+    if (best >= 0) cityGrid(best).then(g => { if (g && inView(best)) map.setDetail(g, { frame: false, key: best }); });
 }
 
 async function route(animate = true) {
@@ -223,7 +258,7 @@ function renderLegend() {
         <div class="tp-lg"><div class="tp-lg-h">Treatment plants <small>level of treatment</small></div>
             <div class="tp-lvls">${[2, 1, 0].map(lv => `<span><i style="background:${LEVEL_COLORS[lv]}"></i>${LEVEL_NAMES[lv]}</span>`).join('')}</div>
             <div class="tp-sizes">${sizes.map(p => {
-                const d = plantDiameter(p, S.kind, map?.plantF) + 2;
+                const d = plantOuter(p, S.kind, map?.plantF);
                 return `<span><b><i style="width:${d}px;height:${d}px"></i></b>${people(p)}</span>`;
             }).join('')}</div>
             <div class="tp-lg-note">Dot size: people served</div></div>`;
@@ -287,9 +322,10 @@ async function start() {
         onCity: (i, e) => tip(i == null ? null : cityTip(i), e),
         onCityClick: (i) => {
             const iso = D.plants.isos[D.cities.e[i]];
-            if (S.kind === 'economy') map.flyTo(D.cities.lon[i], D.cities.lat[i], 5);
+            if (inView(i)) openCity(i);
             else if (iso && ecoOf(iso)) go({ c: iso });
         },
+        onNear: nearCity,
     });
     map.setStatic({ topo: D.topo, plants: D.plants, cities: D.cities, isoOfFeature });
     window.__tpMap = map;      // for qa/treatment.mjs
@@ -326,7 +362,7 @@ async function start() {
         if (a.dataset.go === 'world') go();
         else if (a.dataset.goRegion) go({ r: a.dataset.goRegion });
         else if (a.dataset.goEco) go({ c: a.dataset.goEco });
-        else if (a.dataset.city) { const i = +a.dataset.city; map.flyTo(D.cities.lon[i], D.cities.lat[i], 5); }
+        else if (a.dataset.city) openCity(+a.dataset.city);
     });
     $('tp-panel').addEventListener('change', (e) => {
         const lv = e.target.dataset?.lvl;

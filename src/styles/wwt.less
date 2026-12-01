@@ -16,7 +16,8 @@
   @media (max-width: 1300px) { .lens-fld > .tb-cap { display: none; } }
 }
 // each option row only where it applies
-#flows-opts, #race-opts, #compare-opts { display: none; }
+#tariff-opts, #flows-opts, #race-opts, #compare-opts { display: none; }
+body.tab-map.lens-tariffs #tariff-opts { display: flex; }
 body.tab-map.lens-flows #flows-opts { display: flex; }
 body:not(.has-focus) #dir-group { display: none; }
 body.has-focus #into-group, body.has-focus #show-group { display: none; }

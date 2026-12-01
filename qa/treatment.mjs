@@ -61,9 +61,16 @@ await shot('deu-flat');
 await page.click('[data-mode="3d"]');
 await page.goto(`${base}treatment.html#c=ETH`);
 await ready();
+// a city row: its 1 km cells load (a fetch) and show once the camera is close; the fit button brings the economy back
+const detailOn = (want) => page.waitForFunction((w) => window.__tpMap.detail?.on === w, want, { timeout: 8000 }).then(() => true, () => false);
 await page.click('.tp-cityrow');
-await page.waitForTimeout(1000);
+const shown = await detailOn(true);
+const cellsN = await page.evaluate(() => window.__tpMap.detail?.heights.length || 0);
+check(shown && cellsN > 300, `ETH: the largest city in 1 km cells (${cellsN} cells)`);
+await page.waitForTimeout(900);
 await shot('eth-city');
+await page.click('[data-zoom="fit"]');
+check(await detailOn(false), 'ETH: zoomed out, the economy\'s cells are back');
 await page.locator('#tp-strip-svg circle.st-dot').nth(5).click({ force: true });
 await page.waitForTimeout(800);
 check(/#c=[A-Z]{3}/.test(page.url()), `strip click opens an economy (${page.url().split('#')[1]})`);

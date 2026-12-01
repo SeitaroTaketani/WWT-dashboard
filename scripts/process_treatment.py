@@ -5,6 +5,7 @@ Inputs (data/raw; see data/raw/README.md for sources and the extract scripts):
   hydrowaste_v10.csv.gz       HydroWASTE v1.0 wastewater treatment plants (scripts/extract_hydrowaste.py)
   ghs_ucdb_2025.csv           GHS Urban Centre Database 2025 (scripts/extract_ucdb.py)
   ghs_pop_2025_grids.npz      GHS-POP 2025, one grid per economy + a world grid (scripts/extract_ghspop.py)
+  ghs_pop_2025_cities.npz     GHS-POP 2025 in 1 km cells around cities (scripts/extract_citycells.py; optional)
   public/data/countries.json  names, UN population 2024, regions (written by process_wwt.py: run `npm run data` first)
   public/assets/worldmap-economies-4326.topo.json  the UN map: plants and cities belong to the economy they lie in
 
@@ -13,6 +14,7 @@ Outputs (public/data/treatment/):
   plants.json       every plant counted (columns: lon, lat, people served, level, quality of that figure, economy)
   cities.json       every urban centre (columns), with the plants on record within its reach
   grid/<ISO3>.bin   the economy's population grid; grid/world.bin the world's (format: write_grid)
+  city/<id>.bin     1 km cells around a city (column `g` of cities.json names the file; format: write_grid, small)
 
 Usage:  python scripts/process_treatment.py      (npm run data:treatment)
 """
@@ -103,18 +105,25 @@ def locate(tree, owner, lon, lat):
     return [owner[i] if i >= 0 else None for i in res], int((res < 0).sum())
 
 
-def write_grid(path, lon0, lat0, step_deg, cols, rows, pops, eco=None):
+def write_grid(path, lon0, lat0, step_deg, cols, rows, pops, eco=None, small=False):
     """Little-endian: float64 lon0 (west edge of column 0), float64 lat0 (north edge of row 0), float64 cell size (°),
-    uint32 n, uint32 flags (1 = an economy per cell follows); then uint16 column[n], uint16 row[n], float32 people[n]
-    and, with flag 1, uint16 economy[n] (index in plants.json `isos`, 65535 = none)."""
+    uint32 n, uint32 flags; then uint16 column[n], uint16 row[n], float32 people[n] and, with flag 1, uint16 economy[n]
+    (index in plants.json `isos`, 65535 = none). Flag 2 (`small`: a city's window, under 256 cells a side) instead:
+    float32 people[n], uint8 column[n], uint8 row[n] (people first, so they stay 4-byte aligned)."""
     c0, r0 = int(cols.min()), int(rows.min())
+    flags = int(eco is not None) | (2 if small else 0)
     with open(path, 'wb') as f:
-        f.write(struct.pack('<dddII', lon0 + c0 * step_deg, lat0 - r0 * step_deg, step_deg, len(cols), int(eco is not None)))
-        f.write((cols - c0).astype('<u2').tobytes())
-        f.write((rows - r0).astype('<u2').tobytes())
-        f.write(pops.astype('<f4').tobytes())
-        if eco is not None:
-            f.write(eco.astype('<u2').tobytes())
+        f.write(struct.pack('<dddII', lon0 + c0 * step_deg, lat0 - r0 * step_deg, step_deg, len(cols), flags))
+        if small:
+            f.write(pops.astype('<f4').tobytes())
+            f.write((cols - c0).astype('u1').tobytes())
+            f.write((rows - r0).astype('u1').tobytes())
+        else:
+            f.write((cols - c0).astype('<u2').tobytes())
+            f.write((rows - r0).astype('<u2').tobytes())
+            f.write(pops.astype('<f4').tobytes())
+            if eco is not None:
+                f.write(eco.astype('<u2').tobytes())
     return os.path.getsize(path)
 
 
@@ -204,6 +213,26 @@ def main():
     weco = np.array([ix.get(k, 65535) if isinstance(k, str) else 65535 for k in weco])
     grid_bytes += write_grid(os.path.join(OUT, 'grid', 'world.bin'), lon0, lat0, wstep, wc, wr, z['world_pop'][wk], weco)
 
+    # ── 1 km cells around cities (scripts/extract_citycells.py), loaded when the page zooms in on one ──
+    city_dir = os.path.join(OUT, 'city')
+    os.makedirs(city_dir, exist_ok=True)
+    for name in os.listdir(city_dir):
+        if name.endswith('.bin'):
+            os.remove(os.path.join(city_dir, name))
+    tiles, tile_bytes, tile_cells = set(), 0, 0
+    cz_path = os.path.join(RAW, 'ghs_pop_2025_cities.npz')
+    if os.path.exists(cz_path):
+        cz = np.load(cz_path)
+        for i, cid in enumerate(cz['id'].tolist()):
+            a, n = int(cz['off'][i]), int(cz['len'][i])
+            rows = cz['r'][a:a + n].astype(np.int64) + int(cz['r0'][i])
+            cols = cz['c'][a:a + n].astype(np.int64) + int(cz['c0'][i])
+            tile_bytes += write_grid(os.path.join(city_dir, f'{cid}.bin'), float(cz['lon0']), float(cz['lat0']),
+                                     int(cz['step'][i]) * float(cz['res']), cols, rows, cz['pop'][a:a + n], small=True)
+            tiles.add(cid)
+            tile_cells += n
+    cities['g'] = [int(i) if int(i) in tiles else 0 for i in uc.id]     # its file city/<g>.bin; 0 = none
+
     # ── Summaries ────────────────────────────────────────────────────────────
     by_iso = hw.dropna(subset=['iso']).groupby('iso')
     city_by_iso = uc[uc.iso.notna()].groupby('iso')
@@ -257,7 +286,7 @@ def main():
     summary = {'levels': LEVELS, 'world': world, 'regions': regions, 'economies': economies}
 
     sizes = {'summary.json': dump('summary.json', summary), 'plants.json': dump('plants.json', plants),
-             'cities.json': dump('cities.json', cities), 'grid/*.bin': grid_bytes}
+             'cities.json': dump('cities.json', cities), 'grid/*.bin': grid_bytes, 'city/*.bin': tile_bytes}
 
     # ── Checks (scripts/validation_treatment.json, read by qa/treatment.mjs) ─
     ldc = [k for k, v in countries.items() if v.get('ldc') and k in pop]
@@ -270,7 +299,8 @@ def main():
         'spot_share': {k: economies[k]['share'] for k in ('DZA', 'ETH', 'DEU', 'USA', 'IND', 'BRA', 'NGA', 'CHN')},
         'cities': len(uc), 'cities_in_no_economy': int(uc.iso.isna().sum()),
         'cities_1m_without_a_plant_in_reach': int(((uc['pop'] >= 1e6) & (uc.n == 0)).sum()),
-        'grid_cells': sum(v['cells'] for v in grid.values()), 'bytes': sizes,
+        'grid_cells': sum(v['cells'] for v in grid.values()),
+        'city_windows': {'cities': len(tiles), 'cells': tile_cells}, 'bytes': sizes,
     })
     with open(os.path.join(HERE, 'validation_treatment.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)

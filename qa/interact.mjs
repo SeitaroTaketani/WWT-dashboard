@@ -82,10 +82,30 @@ await page.click('#into-group [data-into="high"]'); await page.waitForTimeout(40
 await lens('water');
 ok(await S(() => window.Map3D.groundMode === 'need') && await arcsIn() === 0 && await page.locator('.lbl-wall').count() === 0, 'Safe water lens: need on the ground, nothing else');
 
-// 3D walls belong to the Tariffs lens: the tool switches to it
-await page.click('#view-3d'); await page.waitForTimeout(1200);
+// 3D walls belong to the Tariffs lens: the switch is on the stage bar there, and only there
+ok(!(await page.isVisible('#dim-group')), 'the flat map / 3D walls switch is hidden outside the Tariffs lens');
+await lens('tariffs');
+const zoom2d = await S(() => window.Map3D.camera.zoom);
+await page.click('#dim-group [data-dim="3d"]'); await page.waitForTimeout(1800);
 ok(await S(() => window.__STATE.lens === 'tariffs' && window.__STATE.view === '3d') && page.url().includes('v=3d') && await page.isVisible('#wall-scale'),
-    '3D tool: Tariffs lens in 3D, v=3d in the link, wall ruler shown');
+    '3D walls: Tariffs lens in 3D, v=3d in the link, wall ruler shown');
+ok(await S(() => window.Map3D.camera.zoom) > zoom2d, '3D walls: framed closer than the flat map');
+// the whole framed box is on the stage, and the world's walls fill most of its width
+{
+    const box = await S(() => {
+        const M = window.Map3D, w = M.container.clientWidth;
+        const xs = ['USA', 'BRA', 'ZAF', 'IND', 'AUS', 'JPN'].map(i => M.screenOf(i));
+        return { w, h: M.container.clientHeight, xs };
+    });
+    ok(box.xs.every(p => p.x > 0 && p.x < box.w && p.y > 0 && p.y < box.h), '3D walls: the Americas to Japan and Australia are on the stage');
+}
+await S(() => window.App.focusCountry('ETH')); await page.waitForTimeout(1200);
+ok(await arcsIn() === 0, `3D walls: a selected economy draws no arcs over the walls (${await arcsIn()})`);
+await page.click('#panel-close-btn'); await page.waitForTimeout(500);
+await page.selectOption('#region-select', 'Africa'); await page.waitForTimeout(1200);
+ok(await S(() => { const M = window.Map3D, d = M.valTex.image.data, st = (i) => d[M.isoIndex[i] * 4 + 2]; return st('BRA') === 4 && st('ETH') === 0; }),
+    '3D walls: with a region chosen only its walls stand');
+await page.selectOption('#region-select', 'Global'); await page.waitForTimeout(800);
 
 await page.selectOption('#product-select', 'filtration'); await page.waitForTimeout(500);
 ok(page.url().includes('p=filtration'), 'deep link records product');
@@ -99,7 +119,19 @@ ok(page.url().includes('y=2012'), 'year select: ' + page.url().split('#')[1]);
 await page.selectOption('#region-select', 'Global');
 await page.selectOption('#product-select', 'all');
 await page.selectOption('#year-select', '2024'); await page.waitForTimeout(800);
-await page.click('#view-3d'); await page.waitForTimeout(800);
+await page.click('#dim-group [data-dim="2d"]'); await page.waitForTimeout(1200);
+ok(await S(() => window.__STATE.view === '2d') && !page.url().includes('v='), 'Flat map: back to 2D, no view in the link');
+{
+    // a view the reader has chosen survives the switch; Reset frames the scope again
+    await page.click('#view-zoom-in'); await page.click('#view-zoom-in'); await page.waitForTimeout(500);
+    const own = await S(() => window.Map3D.camera.zoom);
+    await page.click('#dim-group [data-dim="3d"]'); await page.waitForTimeout(1500);
+    const kept = await S(() => window.Map3D.camera.zoom);
+    await page.click('#view-reset'); await page.waitForTimeout(1500);
+    const framed = await S(() => ({ zoom: window.Map3D.camera.zoom, moved: window.Map3D.moved }));
+    ok(Math.abs(kept - own) < 1e-6 && framed.zoom < own && !framed.moved, `3D walls: a zoomed view is kept (${own.toFixed(2)}), Reset frames it again (${framed.zoom.toFixed(2)})`);
+    await page.click('#dim-group [data-dim="2d"]'); await page.waitForTimeout(1200);
+}
 
 // Names: the official UN (M49) ones, on map labels too; the search finds them without accents or curly apostrophes
 ok(await S(() => { const c = window.__STATE.countries; return c.COD.name === 'Democratic Republic of the Congo' && c.USA.name === 'United States of America'

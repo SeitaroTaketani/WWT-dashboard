@@ -63,6 +63,13 @@ export const CONFIG = {
 export const VIEW3D = {
     worldScale: 100,          // Equal Earth unit -> scene units
     elevationDeg: 52,         // camera angle above the horizon (45–60 per spec)
+    // 3D framing: the stretch of the map that fills the stage, as real [west, south, east, north]. The world leaves out
+    // the empty ocean and the far north, so the walls stand larger; `narrow` replaces it on a portrait screen.
+    frames: {
+        Global: [-120, -50, 156, 64], narrow: [-20, -36, 92, 40],
+        Africa: [-19, -35, 52, 38], Americas: [-125, -54, -34, 60], Asia: [34, -10, 146, 52],
+        Europe: [-26, 33, 56, 71], Oceania: [112, -47, 180, 0],
+    },
     topViewElevationDeg: 80,  // 'Top' view keeps a slight tilt so walls stay readable
     azimuthRangeDeg: 30,      // user may rotate ±this around the vertical axis
     polarRangeDeg: [22, 62],  // allowed camera polar angle (from vertical)

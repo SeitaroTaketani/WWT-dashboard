@@ -48,7 +48,10 @@ English UI. UNCTAD house style is the top design priority. Read `README.md` for 
   after `npm run data`) -> `public/data/treatment/` + `scripts/validation_treatment.json`, checked by `qa/treatment.mjs`. Plants,
   cities and population cells belong to the economy of the UN map they lie in (same `economies-color` convention; areas of no
   economy belong to none). "People served" is capped at the population and is a floor (records are incomplete; LDC figures are all
-  HydroWASTE estimates): keep saying so. It is not linked from the Monitor yet.
+  HydroWASTE estimates): keep saying so. It is not linked from the Monitor yet. Its colours: blue = people, yellow → red-orange =
+  level of treatment, strip red/grey = tariff above / not above the median (no blue there). Cities in 1 km cells come from
+  `data/raw/ghs_pop_2025_cities.npz` (`scripts/extract_citycells.py`, needs the GHS-POP download) -> `public/data/treatment/city/`;
+  the map frames places around the legend (`map.inset.legend`), so keep the legend's size the same in every view.
 
 ## Verify a change
 ```bash
