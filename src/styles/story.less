@@ -47,6 +47,8 @@ body[data-chapter="claim"] .st-veil, body[data-chapter="end"] .st-veil {
   border-top: 5px solid @unblue;
   background: linear-gradient(rgba(255,255,255,0.96), rgba(255,255,255,0.85));
   // UNCTAD's logo (UN emblem · "UN trade & development" · UNCTAD), as on unctad.org: it names the organisation itself
+  // (it links to unctad.org, in a new tab)
+  .logo-link { display: flex; flex-shrink: 0; &:hover { opacity: 0.8; } &:focus-visible { outline: 2px solid @unblue; outline-offset: 2px; } }
   picture { display: flex; flex-shrink: 0; }
   .st-logo { height: 34px; width: auto; flex-shrink: 0; }
   .st-sp { flex: 1; }

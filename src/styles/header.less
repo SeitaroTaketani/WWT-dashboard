@@ -18,7 +18,8 @@
     padding: 9px 0 8px;
   }
 
-  // UNCTAD's logo (unctad.org), then a hairline, then the title
+  // UNCTAD's logo (unctad.org), then a hairline, then the title. The logo links to unctad.org (new tab).
+  .logo-link { display: flex; flex-shrink: 0; &:hover { opacity: 0.8; } &:focus-visible { outline: 2px solid @unblue; outline-offset: 2px; } }
   picture { display: flex; flex-shrink: 0; }
   .header-logo { height: 36px; width: auto; flex-shrink: 0; padding-right: 14px; margin-right: 4px; border-right: 1px solid @rule-soft; }
 

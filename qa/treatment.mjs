@@ -40,6 +40,7 @@ check(await big() === fmt(V.world.share), `world share ${await big()} = validati
 check(await reachVal() === fmt(V.far.world), `world: no plant within ${V.far.km} km ${await reachVal()} = validation ${V.far.world}%`);
 check(await page.$$eval('#tp-strip-svg circle.st-dot', d => d.length) === V.economies_with_people, 'strip: one dot per economy with people');
 check(await page.$$eval('.tp-city', d => d.length) > 10, 'world: city labels drawn');
+check(await page.$$eval('a.logo-link', a => a.length === 1 && a[0].href === 'https://unctad.org/' && a[0].target === '_blank' && /noopener/.test(a[0].rel)), 'the UNCTAD logo links to unctad.org in a new tab');
 await shot('world');
 
 // pointing at a column of the world's map tints its economy; a click flies there and opens it
