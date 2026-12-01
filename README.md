@@ -79,8 +79,8 @@ npm run data:treatment   # python scripts/process_treatment.py -> public/data/tr
 
 The QA scripts drive a real browser (Chromium with software GL). `npm test` builds, serves `dist/` on a free port, runs
 `qa/interact.mjs` (~40 checks, including "JS totals = pipeline totals"; fails on any console error), then `qa/treatment.mjs`
-(the treatment page: its figures against `scripts/validation_treatment.json`, the strip, the flat map, no console errors;
-`--shots` saves screenshots) and stops the server.
+(the treatment page: its figures against `scripts/validation_treatment.json`, the strip, the flat map, a click on a column,
+no console errors; it waits for `body.tp-moving` to clear after each move; `--shots` saves screenshots) and stops the server.
 
 To run the scripts individually against a preview server:
 
@@ -162,7 +162,11 @@ people with no plant on record within 10 km (near is not connected; missing reco
 the economies with most people not served / the largest cities, and for an economy its safe-water share and MFN tariff with a link
 to the Monitor. The strip (bottom) puts every economy on one line by that share, red where the MFN tariff is above the median
 economy (the Monitor's red), grey where it is not (no blue: on this page blue is people), and opens an economy on a click. The map
-is framed in the space the panel, tools, legend and strip leave free. The share is a floor: plants missing from the records are not
+is framed in the space the panel, tools, legend and strip leave free. Pointing at an economy's land, columns or plants (or its dot
+in the strip, or its row in a region's list) tints it navy and outlines it; a click opens it. Motion is short and only shows where the
+reader goes and what changed: into an economy the camera flies to it on the world's map (the rest pales) and its own map fades in;
+out of one the wider map pulls back from it; the colourings blend; the profile's headline counts to the new share and its bars
+grow or shrink; the strip's ring glides. None of it with reduced motion. The share is a floor: plants missing from the records are not
 counted, and in the least developed countries every figure of people served is HydroWASTE's estimate (said on the page). It names
 economies, as the explorer does.
 

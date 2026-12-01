@@ -11,6 +11,7 @@ import '../styles/treatment.less';
 import * as d3 from 'd3';
 import { STATE, TARIFF_SCALE, fmtPct } from '../config.js';
 import { initSearch } from '../search.js';
+import { prefersReducedMotion } from '../motion.js';
 import { TreatmentMap, decodeGrid, coarsen, DENSITY, REACH, LEVEL_COLORS, plantOuter } from './scene.js';
 import { Strip } from './strip.js';
 
@@ -102,7 +103,7 @@ function setColour(k) {
     if (k === S.colour) return;
     S.colour = k;
     map.setColorBy(k);
-    renderLegend();
+    syncLegend();
     renderPanel();
     writeView();
 }
@@ -150,12 +151,20 @@ function nearCity(lon, lat) {
     if (best >= 0) cityGrid(best).then(g => { if (g && inView(best)) map.setDetail(g, { frame: false, key: best }); });
 }
 
+// Opening a place: from the world or a region into an economy, the camera first flies to it on the map in view (while
+// its cells load) and the economy's own map then fades in; out of an economy, the wider map starts on it and pulls back.
+// body.tp-moving lasts until the camera and the panel's figures have settled (qa/treatment.mjs waits for it).
+let routeN = 0;
 async function route(animate = true) {
+    const n = ++routeN;
     const prev = { kind: S.kind, iso: S.iso, region: S.region };
     readHash();
+    document.body.classList.add('tp-moving');
+    const gridP = S.kind === 'economy' ? gridOf(S.iso) : null;
+    if (animate && S.kind === 'economy' && prev.kind !== 'economy' && map.view) await map.flyToPlace(S.iso);
     let view;
     if (S.kind === 'economy') {
-        view = { kind: 'economy', iso: S.iso, grid: await gridOf(S.iso), coords: D.countries[S.iso]?.coords || [0, 0] };
+        view = { kind: 'economy', iso: S.iso, grid: await gridP, coords: D.countries[S.iso]?.coords || [0, 0] };
     } else if (S.kind === 'region') {
         const isos = Object.entries(D.summary.economies).filter(([, e]) => e.region === S.region).map(([k]) => k);
         view = {
@@ -166,11 +175,12 @@ async function route(animate = true) {
     } else {
         view = { kind: 'world', grid: D.worldCoarse };
     }
+    if (n !== routeN) return;              // the reader moved on meanwhile
     map.mode = S.mode;
     map.colorBy = S.colour;
-    map.show(view, { animate: animate && prev.kind !== 'economy' && S.kind !== 'economy' });
+    map.show(view, { animate, from: prev.kind === 'economy' && S.kind !== 'economy' ? prev.iso : null });
     syncTools();
-    renderPanel();
+    const counted = renderPanel(true);
     renderLegend();
     strip.update({
         selected: S.iso, region: S.region,
@@ -181,6 +191,7 @@ async function route(animate = true) {
     });
     document.title = `${S.kind === 'world' ? 'World' : S.kind === 'region' ? S.region : nameOf(S.iso)} · Where Wastewater Is Treated`;
     $('tp-loading').classList.add('hidden');
+    Promise.all([map.moving, counted]).then(() => { if (n === routeN) document.body.classList.remove('tp-moving'); });
 }
 
 // ── Panel ────────────────────────────────────────────────────────────────────
@@ -190,7 +201,7 @@ function levelRows(s) {
             <input type="checkbox" data-lvl="${lv}" ${S.levels[lv] ? 'checked' : ''}>
             <span class="tp-key" style="--c:${LEVEL_COLORS[lv]}"></span>
             <span class="tp-row-name">${LEVEL_NAMES[lv]}</span>
-            <span class="tp-bar"><i style="width:${Math.min(100, s.by[lv])}%;background:${LEVEL_COLORS[lv]}"></i></span>
+            <span class="tp-bar"><i data-k="lvl${lv}" style="width:${Math.min(100, s.by[lv])}%;background:${LEVEL_COLORS[lv]}"></i></span>
             <span class="tp-row-val">${share(s.by[lv])}</span>
             <span class="tp-row-sub">${count(s.plants[lv])} plants</span>
         </label>`).join('');
@@ -203,7 +214,7 @@ function reachSec(s) {
     return `<div class="tp-sec"><div class="tp-sec-h">Distance to a plant on record <small>share of all people</small></div>
         <button class="tp-row tp-link tp-reach${on ? ' on' : ''}" type="button" data-colour="${on ? 'density' : 'reach'}" aria-pressed="${on}">
             <span class="tp-row-name">No plant within ${km} km</span>
-            <span class="tp-bar"><i style="width:${Math.min(100, s.far)}%"></i></span>
+            <span class="tp-bar"><i data-k="reach" style="width:${Math.min(100, s.far)}%"></i></span>
             <span class="tp-row-val">${share(s.far)}</span>
             <span class="tp-row-sub">about ${people(s.farPop)} people · ${on ? 'shown on the map' : 'show them on the map'}</span></button>
         <p class="tp-note">A plant nearby is not a connection to it, and plants missing from the records make this share larger than it is.</p></div>`;
@@ -216,12 +227,18 @@ function headline(s, where) {
             <p class="tp-lede">no wastewater treatment plant is on record for ${esc(where)}</p>
             <p class="tp-sub">HydroWASTE lists none here; that does not mean there is none.</p>`;
     }
-    return `<div class="tp-big"><b>${share(s.share)}</b></div>
+    return `<div class="tp-big"><b data-v="${s.share}">${share(s.share)}</b></div>
         <p class="tp-lede">of people are served by a wastewater treatment plant on record</p>
         <p class="tp-sub">${count(n)} plant${n > 1 ? 's' : ''} on record serve about ${people(s.served)} of ${people(s.pop)} people.</p>`;
 }
 
-function renderPanel() {
+// enter: a new place. Its figures move from the last place's: the headline counts to its share, the bars common to both
+// (levels, distance) grow or shrink from their old length, the others grow from zero; the words rise in. Returns a
+// promise that resolves when the headline has counted.
+let lastBig = null;
+function renderPanel(enter = false) {
+    const panel = $('tp-panel');
+    const before = new Map([...panel.querySelectorAll('.tp-bar i[data-k]')].map(el => [el.dataset.k, el.style.width]));
     const sum = D.summary;
     const crumbs = [`<a href="#" data-go="world">World</a>`];
     let html;
@@ -279,7 +296,28 @@ function renderPanel() {
             </div>
             ${d3.sum(s.plants) ? `<p class="${estimated ? 'tp-caveat' : 'tp-note'}">${quality(q)}${s.raw > s.pop ? ' Capped at the population: population equivalents include industry.' : ''} A city without a recorded plant may still have one.</p>` : ''}`;
     }
-    $('tp-panel').innerHTML = `<nav class="tp-crumbs" aria-label="Where">${crumbs.join('<i>›</i>')}</nav>${html}`;
+    panel.innerHTML = `<nav class="tp-crumbs" aria-label="Where">${crumbs.join('<i>›</i>')}</nav>${html}`;
+    const big = panel.querySelector('.tp-big b[data-v]'), from = lastBig ?? 0, to = big ? +big.dataset.v : 0;
+    lastBig = to;
+    if (!enter || prefersReducedMotion()) return Promise.resolve();
+    panel.scrollTop = 0;
+    panel.classList.remove('tp-enter');
+    void panel.offsetWidth;                // restart the CSS animation
+    panel.classList.add('tp-enter');
+    const bars = [...panel.querySelectorAll('.tp-bar i')].map(el => [el, el.style.width]);
+    for (const [el] of bars) el.style.width = before.get(el.dataset.k) ?? '0%';
+    void panel.offsetWidth;
+    for (const [el, w] of bars) el.style.width = w;          // .tp-bar i has a CSS transition on its width
+    if (!big || from === to) return Promise.resolve();
+    return new Promise((resolve) => {
+        const t0 = performance.now(), ms = 650;
+        const step = () => {
+            const t = Math.min(1, (performance.now() - t0) / ms);
+            big.textContent = share(from + (to - from) * d3.easeCubicOut(t));
+            if (t < 1) requestAnimationFrame(step); else resolve();
+        };
+        step();
+    });
 }
 
 // The legend keeps the same size in every view (the map is framed around it: setInset): both colourings of the columns
@@ -293,9 +331,9 @@ function renderLegend() {
     $('tp-legend').innerHTML = `
         <div class="tp-lg"><div class="tp-lg-seg" role="group" aria-label="Colour of the columns">${seg}</div>
             <div class="tp-lg-alt">
-                <div class="${S.colour === 'density' ? '' : 'off'}">${ramp(DENSITY.colors, ['10', '50', '250', '1,000', '5,000'])}
+                <div data-key="density" class="${S.colour === 'density' ? '' : 'off'}">${ramp(DENSITY.colors, ['10', '50', '250', '1,000', '5,000'])}
                     <div class="tp-lg-note">${flat ? 'Colour' : 'Height and colour'}: people per km²</div></div>
-                <div class="${S.colour === 'reach' ? '' : 'off'}">${ramp(REACH.colors, REACH.domain.map(v => `${Math.round(v * 100)}%`))}
+                <div data-key="reach" class="${S.colour === 'reach' ? '' : 'off'}">${ramp(REACH.colors, REACH.domain.map(v => `${Math.round(v * 100)}%`))}
                     <div class="tp-lg-note">Share of people with no plant on record within ${km} km${flat ? '' : '; height: people per km²'}</div></div>
             </div></div>
         <div class="tp-lg"><div class="tp-lg-h">Treatment plants <small>level of treatment</small></div>
@@ -305,6 +343,15 @@ function renderLegend() {
                 return `<span><b><i style="width:${d}px;height:${d}px"></i></b>${people(p)}</span>`;
             }).join('')}</div>
             <div class="tp-lg-note">Dot size: people served</div></div>`;
+}
+
+// the colouring switched: the legend's buttons and keys follow (the keys cross-fade: CSS)
+function syncLegend() {
+    document.querySelectorAll('#tp-legend [data-colour]').forEach(b => {
+        b.classList.toggle('on', b.dataset.colour === S.colour);
+        b.setAttribute('aria-pressed', b.dataset.colour === S.colour);
+    });
+    document.querySelectorAll('#tp-legend [data-key]').forEach(k => k.classList.toggle('off', k.dataset.key !== S.colour));
 }
 
 function syncTools() {
@@ -324,27 +371,35 @@ function tip(html, e) {
     el.style.transform = `translate(${x}px,${y}px)`;
 }
 
+// The economy a click on the map opens: its land; on the world's map, also its columns and plants
+function openable(hit) {
+    if (!hit) return null;
+    const iso = hit.type === 'land' ? hit.iso : S.kind === 'economy' ? null
+        : hit.type === 'cell' ? hit.iso : hit.type === 'plant' ? D.plants.isos[D.plants.e[hit.i]] : null;
+    return iso && iso !== S.iso && ecoOf(iso) ? iso : null;
+}
+
 function describe(hit) {
     if (!hit) return null;
-    const P = D.plants;
+    const P = D.plants, open = openable(hit), where = open ? `<small>${esc(nameOf(open))} · click to open</small>` : '';
     if (hit.type === 'plant') {
         const i = hit.i, iso = P.isos[P.e[i]];
         return `<b>Wastewater treatment plant</b><span>Serves ${people(P.pop[i])} people (${QUALITY[P.q[i] - 1] || QUALITY[2]})</span>
-            <span>${LEVEL_NAMES[P.lvl[i]]} treatment</span>${iso ? `<small>${esc(nameOf(iso))}</small>` : ''}`;
+            <span>${LEVEL_NAMES[P.lvl[i]]} treatment</span>${where || (iso ? `<small>${esc(nameOf(iso))}</small>` : '')}`;
     }
     if (hit.type === 'cell') {
         const km = D.summary.reachKm, small = hit.km < 2;
         const far = hit.far == null ? '' : small ? (hit.far >= 0.5 ? `No plant on record within ${km} km` : `A plant on record within ${km} km`)
             : `${share(hit.far * 100)} with no plant on record within ${km} km`;
         return `<b>About ${people(hit.pop)} people</b><span>${d3.format(',.0f')(hit.dens)} per km² · cells of ${small ? '1' : Math.round(hit.km)} km</span>
-            ${far ? `<span>${far}</span>` : ''}`;
+            ${far ? `<span>${far}</span>` : ''}${where}`;
     }
     if (hit.type === 'land') {
         const e = ecoOf(hit.iso);
         if (!e) return `<b>${esc(nameOf(hit.iso))}</b>`;
         const n = d3.sum(e.plants);
         return `<b>${esc(nameOf(hit.iso))}</b><span>${n ? `${share(e.share)} of people served by a recorded plant` : 'No plant on record'}</span>
-            <span>${count(n)} plants · ${people(e.pop)} people</span><small>Click to open</small>`;
+            <span>${count(n)} plants · ${people(e.pop)} people</span>${open ? '<small>Click to open</small>' : ''}`;
     }
     return null;
 }
@@ -355,6 +410,10 @@ function cityTip(i) {
         <span>${C.n[i] ? `${C.n[i]} plant${C.n[i] > 1 ? 's' : ''} on record within ${Math.round(C.reach[i])} km, serving ${people(C.s[i])}` : `No plant on record within ${Math.round(C.reach[i])} km`}</span>`;
 }
 
+// The economy pointed at (map, strip, a region's list), tinted on the map; not while the camera flies to or from a place,
+// which it marks itself
+const mark = (iso) => { if (!document.body.classList.contains('tp-moving')) map.setHover(iso); };
+
 // ── Start ────────────────────────────────────────────────────────────────────
 async function start() {
     try {
@@ -364,8 +423,13 @@ async function start() {
         throw err;
     }
     map = new TreatmentMap($('tp-map'), {
-        onHover: (hit, e) => { tip(describe(hit), e); $('tp-map').style.cursor = hit?.type === 'land' ? 'pointer' : ''; },
-        onClick: (hit) => { if (hit?.type === 'land' && hit.iso !== S.iso && ecoOf(hit.iso)) go({ c: hit.iso }); },
+        onHover: (hit, e) => {
+            const iso = openable(hit);
+            tip(describe(hit), e);
+            mark(iso);
+            $('tp-map').style.cursor = iso ? 'pointer' : '';
+        },
+        onClick: (hit) => { const iso = openable(hit); if (iso) go({ c: iso }); },
         onCity: (i, e) => tip(i == null ? null : cityTip(i), e),
         onCityClick: (i) => {
             const iso = D.plants.isos[D.cities.e[i]];
@@ -391,8 +455,8 @@ async function start() {
 
     strip = new Strip($('tp-strip-svg'), {
         onPick: (iso) => go({ c: iso }),
-        onHover: (d, e) => tip(d && `<b>${esc(d.name)}</b><span>${d.share == null ? 'No plant on record' : `${share(d.share)} of people served by a recorded plant`}</span>
-            <span>MFN tariff on treatment equipment: ${D.tariff[d.iso] == null ? 'no data' : fmtPct(D.tariff[d.iso])}</span>`, e),
+        onHover: (d, e) => (mark(d && S.kind !== 'economy' ? d.iso : null), tip(d && `<b>${esc(d.name)}</b><span>${d.share == null ? 'No plant on record' : `${share(d.share)} of people served by a recorded plant`}</span>
+            <span>MFN tariff on treatment equipment: ${D.tariff[d.iso] == null ? 'no data' : fmtPct(D.tariff[d.iso])}</span>`, e)),
     });
     // tariff: above the median economy (the Monitor's red) or not (grey), so the strip's colours never repeat the map's
     strip.setData(Object.entries(D.summary.economies).map(([iso, e]) => ({
@@ -412,6 +476,9 @@ async function start() {
         else if (a.dataset.goEco) go({ c: a.dataset.goEco });
         else if (a.dataset.city) openCity(+a.dataset.city);
     });
+    // an economy's row in a region's list: tinted on the map while pointed at
+    $('tp-panel').addEventListener('pointerover', (e) => mark(e.target.closest('[data-go-eco]')?.dataset.goEco || null));
+    $('tp-panel').addEventListener('pointerleave', () => mark(null));
     $('tp-panel').addEventListener('change', (e) => {
         const lv = e.target.dataset?.lvl;
         if (lv == null) return;

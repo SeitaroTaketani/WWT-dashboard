@@ -22,8 +22,11 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', e => errors.push(String(e)));
-// the camera flies for 0.7 s after an address change within the page
-const ready = () => page.waitForSelector('#tp-loading.hidden', { state: 'attached', timeout: 60000 }).then(() => page.waitForTimeout(1200));
+// after an address change within the page the camera flies and the panel's figures count (body.tp-moving meanwhile)
+const ready = () => page.waitForSelector('#tp-loading.hidden', { state: 'attached', timeout: 60000 })
+    .then(() => page.waitForTimeout(150))
+    .then(() => page.waitForSelector('body:not(.tp-moving)', { state: 'attached', timeout: 20000 }))
+    .then(() => page.waitForTimeout(400));
 const big = () => page.$eval('.tp-big b', el => el.textContent.trim());
 const reachVal = () => page.$eval('.tp-reach .tp-row-val', el => el.textContent.trim());
 const colorBy = () => page.evaluate(() => window.__tpMap.colorBy);
@@ -39,10 +42,40 @@ check(await page.$$eval('#tp-strip-svg circle.st-dot', d => d.length) === V.econ
 check(await page.$$eval('.tp-city', d => d.length) > 10, 'world: city labels drawn');
 await shot('world');
 
+// pointing at a column of the world's map tints its economy; a click flies there and opens it
+const col = await page.evaluate(() => {
+    const m = window.__tpMap, r = m.el.getBoundingClientRect(), I = m.inset, V = m.camera.position.constructor;
+    const order = Array.from(m.cellHeights.keys()).sort((a, b) => m.cellHeights[b] - m.cellHeights[a]);
+    for (const j of order.slice(0, 80)) {
+        const v = new V(m.cellDims[4 * j], 0.5 * m.cellHeights[j] * m.columns.scale.y, m.cellDims[4 * j + 1]).project(m.camera);
+        const x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
+        const free = x > I.left + 20 && x < r.width - I.right && y > 20 && y < r.height - I.bottom - 20
+            && !(I.legend && x > r.width - I.legend.w && y > r.height - I.bottom - I.legend.h);
+        const hit = free && m.pick({ clientX: r.left + x, clientY: r.top + y });
+        if (hit?.type === 'cell' && hit.iso) return { x: r.left + x, y: r.top + y, iso: hit.iso };
+    }
+    return null;
+});
+if (col) {
+    await page.mouse.move(col.x, col.y);
+    await page.waitForTimeout(150);
+    check(await page.evaluate(() => window.__tpMap.hoverIso) === col.iso, `world: pointing at a column tints its economy (${col.iso})`);
+    await page.mouse.click(col.x, col.y);
+    await ready();
+    check(page.url().includes(`c=${col.iso}`) && await page.evaluate(() => window.__tpMap.view.kind) === 'economy', `world: a click on a column opens ${col.iso}`);
+} else check(false, 'world: a column in the free part of the map to point at');
+await page.goto(`${base}treatment.html`);
+await ready();
+
 // a region
 await page.goto(`${base}treatment.html#r=Africa`);
 await ready();
 check(await big() === fmt(V.regions.Africa.share), `Africa share ${await big()} = validation ${V.regions.Africa.share}%`);
+const outside = await page.evaluate(() => {
+    const m = window.__tpMap, g = m.view.grid, isos = m.plantsData.isos;
+    return m.cellIndex.filter(i => !m.view.regionIsos.has(isos[g._near[i]])).length;
+});
+check(outside === 0, `Africa: no column of another region (${outside}; areas of no economy go with the economies around them)`);
 await shot('africa');
 
 // an economy, then the same in the flat map

@@ -2,8 +2,9 @@
 // (economies with no plant on record apart, on the left), dots as large as the population, red where the MFN tariff on
 // treatment equipment is above the median economy (the Monitor's red), grey where it is not, hollow without data (no
 // blue or orange: those are the map's). Linked to the map: the economy in view is ringed and named, a region's economies
-// stay in full colour, a click opens an economy.
+// stay in full colour, a click opens an economy. The ring glides from the last economy to the next.
 import * as d3 from 'd3';
+import { motionDuration } from '../motion.js';
 
 const NONE_W = 96;          // the "no plant on record" block
 const PAD = { l: 14, r: 22, t: 22, b: 18 };
@@ -92,12 +93,17 @@ export class Strip {
             .on('click', (e, d) => this.handlers.onPick?.(d.iso));
         g.selectAll('circle.st-dot.on').raise();
 
-        const s = all.find(d => d.iso === sel);
-        const lab = g.selectAll('g.st-sel').data(s ? [s] : []).join('g').attr('class', 'st-sel')
-            .attr('transform', d => `translate(${d.x},${yMid + d.y})`);
+        const s = all.find(d => d.iso === sel), at = s && `translate(${s.x},${yMid + s.y})`;
+        const moved = s && this._ringIso !== s.iso;
+        this._ringIso = s?.iso ?? null;
+        const lab = g.selectAll('g.st-sel').data(s ? [s] : [])
+            .join(enter => enter.append('g').attr('class', 'st-sel').attr('transform', at).style('opacity', 0));
         lab.selectAll('circle').data(d => [d]).join('circle').attr('r', d => d.r + 3.5);
         lab.selectAll('text').data(d => [d]).join('text')
             .attr('y', d => -d.r - 6).attr('text-anchor', d => (d.x > W - 120 ? 'end' : d.x < x0 + 60 ? 'start' : 'middle'))
             .text(d => `${d.name} ${d.share == null ? '' : d.share.toFixed(d.share < 10 ? 1 : 0) + '%'}`);
+        // a new economy: the ring moves there (or fades in); a redraw of the same one (a resize) puts it there at once
+        if (moved) lab.interrupt().transition().duration(motionDuration(450)).ease(d3.easeCubicInOut).attr('transform', at).style('opacity', 1);
+        else if (s) lab.interrupt().attr('transform', at).style('opacity', 1);
     }
 }

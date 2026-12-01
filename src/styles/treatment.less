@@ -34,12 +34,18 @@ button { font-family: @font-family; }
   canvas { display: block; touch-action: none; }
 }
 .tp-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+// the last frame of the map left, fading out over the next (scene.js _crossfade)
+.tp-fade { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.45s ease; }
+
+// ── Motion: short, and only to show where the reader goes and what changed (none with reduced motion) ──
+@keyframes tp-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes tp-appear { from { opacity: 0; } }
 
 // City labels: a crisp white halo (8 directions + a glow) so names read over columns and dots; the 3 largest and the
 // capital in bold, the largest also larger
 .tp-city {
   display: flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; pointer-events: auto;
-  font: 600 11px/1 @font-family; color: @ungrey-dark;
+  font: 600 11px/1 @font-family; color: @ungrey-dark; animation: tp-appear 0.4s ease-out 0.15s both;
   text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 -1.5px 0 #fff, 0 1.5px 0 #fff,
     -1.5px 0 0 #fff, 1.5px 0 0 #fff, 0 0 5px #fff;
   i { width: 7px; height: 7px; border-radius: 50%; background: #fff; border: 2px solid @ungrey-dark; flex-shrink: 0; margin-left: -3.5px; }
@@ -64,11 +70,16 @@ button { font-family: @font-family; }
 }
 .tp-place { font: 700 24px/1.15 @font-family; color: #000; margin: 4px 0 4px; letter-spacing: -0.01em; }
 .tp-big b {
-  display: inline-block; font: 800 50px/1 @font-family; color: @unblue-darker; letter-spacing: -0.02em;
+  display: inline-block; font: 800 50px/1 @font-family; color: @unblue-darker; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
   border-bottom: 4px solid @unblue; padding-bottom: 2px;
 }
 .tp-lede { font: 600 14px/1.35 @font-family; color: @ungrey-dark; margin: 8px 0 2px; }
 .tp-sub { font-size: 12.5px; color: @ungrey-text; margin: 0; }
+// a new place: its words rise in, top first (main.js renderPanel)
+.tp-enter > * { animation: tp-rise 0.34s ease-out both; }
+.tp-enter > :nth-child(n+4) { animation-delay: 50ms; }
+.tp-enter > :nth-child(n+6) { animation-delay: 100ms; }
+.tp-enter > :nth-child(n+8) { animation-delay: 150ms; }
 
 .tp-sec { margin-top: 13px; }
 .tp-sec-h {
@@ -105,7 +116,7 @@ button { font-family: @font-family; }
 }
 .tp-bar {
   height: 7px; background: #e4e0dc; display: block; overflow: hidden;
-  i { display: block; height: 100%; background: @unblue-darker; }
+  i { display: block; height: 100%; background: @unblue-darker; transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.2s; }
 }
 // no plant on record within 10 km: a purple bar; the row colours the map by it (pressed: a purple rule and tint)
 .tp-reach {
@@ -158,9 +169,13 @@ button { font-family: @font-family; }
     &.on { background: @unblue-darker; color: #fff; }
     &:focus-visible { outline: 2px solid @unblue; outline-offset: -2px; }
     & + button { border-left: 1px solid #dcd6d0; }
+    transition: background-color 0.25s, color 0.25s;
   }
 }
-.tp-lg-alt { display: grid; > div { grid-area: 1 / 1; min-width: 0; } .off { visibility: hidden; } }
+// the two keys cross-fade as the columns' colours blend (scene.js setColorBy)
+.tp-lg-alt { display: grid;
+  > div { grid-area: 1 / 1; min-width: 0; transition: opacity 0.4s ease, visibility 0s; }
+  .off { opacity: 0; visibility: hidden; transition: opacity 0.4s ease, visibility 0s 0.4s; } }
 .tp-ramp { display: grid; grid-template-columns: repeat(var(--n, 6), 1fr); gap: 1px; i { height: 9px; display: block; } }
 .tp-ticks { position: relative; height: 13px; margin-top: 2px; font-variant-numeric: tabular-nums;
   span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; } }
@@ -228,6 +243,11 @@ button { font-family: @font-family; }
 .tp-about-body { padding: 4px 22px 20px; overflow-y: auto;
   h3 { font: 700 13px/1.3 @font-family; margin: 16px 0 4px; }
   p { font-size: 13px; line-height: 1.55; margin: 0 0 6px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-enter > *, .tp-city { animation: none; }
+  .tp-fade, .tp-bar i, .tp-lg-alt > div, .tp-lg-alt .off, .tp-lg-seg button { transition: none; }
+}
 
 // ── Phones: a scrolling page, the map first ─────────────────────────────────
 @media (max-width: (@bp-md - 1px)) {
